@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
 from dotenv import load_dotenv
 from google import genai
+from backend.rag import retrieve_guideline
 
 # Load API key securely from .env
 load_dotenv()
@@ -16,7 +17,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
-app = FastAPI(title="PLANTORA API", version="1.0")
+app = FastAPI(title="PLANTORA API", version="2.0")
 
 # Allow frontend communication
 app.add_middleware(
@@ -33,10 +34,10 @@ FRONTEND_PATH = os.path.join(BASE_DIR, "..", "frontend", "index.html")
 
 # Preliminary disease mapping (Will be replaced by Fine-tuned MobileNetV2 in Stage 3)
 PRELIMINARY_DISEASES = {
-    "rice": ("Leaf Blast (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
-    "tomato": ("Early Blight (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
-    "potato": ("Late Blight (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
-    "chilli": ("Leaf Curl Virus (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
+    "rice": ("Leaf Blast (Preliminary Estimate)", "Medium (Stage 2 RAG Demo)"),
+    "tomato": ("Early Blight (Preliminary Estimate)", "Medium (Stage 2 RAG Demo)"),
+    "potato": ("Late Blight (Preliminary Estimate)", "Medium (Stage 2 RAG Demo)"),
+    "chilli": ("Leaf Curl Virus (Preliminary Estimate)", "Medium (Stage 2 RAG Demo)"),
 }
 
 
@@ -73,7 +74,9 @@ def is_green_leaf(image_bytes: bytes) -> bool:
 
 
 def get_gemini_advice(crop: str, disease: str, language: str) -> dict:
-    """Uses Gemini API to generate safe, farmer-friendly advice in 5 languages."""
+    """Retrieves verified context from ChromaDB RAG and uses Gemini to explain in 5 languages."""
+    verified_context = retrieve_guideline(crop, disease)
+
     if not client:
         return {
             "explanation": "Gemini API key is missing in .env file.",
@@ -88,14 +91,17 @@ Crop: {crop}
 Estimated Disease Possibility: {disease}
 Target Language: {language}
 
+VERIFIED AGRICULTURAL GUIDELINE (USE ONLY THIS CONTEXT):
+{verified_context}
+
 STRICT SAFETY RULES:
-1. Write the ENTIRE response strictly in simple, farmer-friendly {language}.
-2. NEVER invent specific chemical pesticide brand names or chemical dosages.
-3. Focus only on general verified agricultural precautions, sanitation, and safe organic/cultural management practices.
+1. Base your ENTIRE response strictly on the VERIFIED AGRICULTURAL GUIDELINE above. Do not add outside or invented advice.
+2. Write the ENTIRE response strictly in simple, farmer-friendly {language}.
+3. NEVER invent specific chemical pesticide brand names or chemical dosages.
 4. Clearly state that this is an estimated possibility, not a guaranteed diagnosis.
 5. Return ONLY valid JSON with these exact keys:
 {{
-  "explanation": "2 simple sentences explaining what this disease possibility means",
+  "explanation": "2 simple sentences explaining what this disease possibility means based on the guideline",
   "precautions": ["precaution 1", "precaution 2", "precaution 3"],
   "solutions": ["safe action 1", "safe action 2", "safe action 3"],
   "disclaimer": "Clear safety disclaimer advising consultation with a local agriculture officer"
@@ -147,7 +153,7 @@ async def predict_disease(
     disease_name, confidence_label = PRELIMINARY_DISEASES[crop_key]
     ai_advice = get_gemini_advice(crop_key.capitalize(), disease_name, language)
 
-    # Save scan to SQLite (including filename to match existing table schema)
+    # Save scan to SQLite
     safe_filename = image.filename or "camera_leaf.jpg"
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = sqlite3.connect(DB_PATH)
