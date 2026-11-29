@@ -1,243 +1,203 @@
-from flask import Flask, request, jsonify, send_from_directory
-from PIL import Image
+import os
+import io
+import json
 import sqlite3
 from datetime import datetime
-import os
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from PIL import Image
+from dotenv import load_dotenv
+from google import genai
 
-app = Flask(__name__)
+# Load API key securely from .env
+load_dotenv()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-# Paths
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+app = FastAPI(title="PLANTORA API", version="1.0")
+
+# Allow frontend communication
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FRONTEND_DIR = os.path.join(BASE_DIR, '..', 'frontend')
-DB_PATH = os.path.join(BASE_DIR, 'plantora.db')
+DB_PATH = os.path.join(BASE_DIR, "plantora.db")
+FRONTEND_PATH = os.path.join(BASE_DIR, "..", "frontend", "index.html")
 
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
+# Preliminary disease mapping (Will be replaced by Fine-tuned MobileNetV2 in Stage 3)
+PRELIMINARY_DISEASES = {
+    "rice": ("Leaf Blast (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
+    "tomato": ("Early Blight (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
+    "potato": ("Late Blight (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
+    "chilli": ("Leaf Curl Virus (Preliminary Estimate)", "Medium (Stage 1 Demo)"),
+}
 
-DEFAULT_CROPS = [
-    ('rice', 'Rice Leaf Blast', '92.4%', 'Apply Tricyclazole fungicide and avoid excess nitrogen fertilizer.', 'https://www.amazon.in/s?k=Tricyclazole+fungicide'),
-    ('tomato', 'Tomato Early Blight', '89.8%', 'Remove infected leaves and spray Mancozeb or Copper-based fungicide.', 'https://www.amazon.in/s?k=Mancozeb+fungicide'),
-    ('potato', 'Potato Late Blight', '94.1%', 'Use Metalaxyl fungicide and ensure proper field drainage.', 'https://www.amazon.in/s?k=Metalaxyl+fungicide'),
-    ('chilli', 'Chilli Leaf Curl', '88.5%', 'Control whiteflies using Neem oil or Imidacloprid spray.', 'https://www.amazon.in/s?k=Neem+oil+for+plants')
-]
 
-# Initialize Relational SQLite Database (2 Tables: crops & scans)
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS crops (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE NOT NULL,
-            disease TEXT NOT NULL,
-            confidence TEXT NOT NULL,
-            remedy TEXT NOT NULL,
-            buy_link TEXT NOT NULL
-        )
-    ''')
-
-    cursor.execute('SELECT COUNT(*) FROM crops')
-    if cursor.fetchone()[0] == 0:
-        cursor.executemany(
-            'INSERT INTO crops (name, disease, confidence, remedy, buy_link) VALUES (?, ?, ?, ?, ?)',
-            DEFAULT_CROPS
-        )
-
-    cursor.execute('''
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS scans (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            crop_id INTEGER,
             crop TEXT NOT NULL,
-            filename TEXT NOT NULL,
             disease TEXT NOT NULL,
-            confidence TEXT NOT NULL,
+            filename TEXT NOT NULL,
             status TEXT DEFAULT 'Pending',
-            timestamp TEXT NOT NULL,
-            FOREIGN KEY (crop_id) REFERENCES crops(id)
+            timestamp TEXT NOT NULL
         )
-    ''')
-
-    try:
-        cursor.execute("ALTER TABLE scans ADD COLUMN status TEXT DEFAULT 'Pending'")
-    except sqlite3.OperationalError:
-        pass
-    try:
-        cursor.execute("ALTER TABLE scans ADD COLUMN crop_id INTEGER")
-    except sqlite3.OperationalError:
-        pass
-
+    """)
     conn.commit()
     conn.close()
 
+
 init_db()
 
-def is_valid_image(filename):
-    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def is_leaf_image(file_stream):
+def is_green_leaf(image_bytes: bytes) -> bool:
+    """Basic check using Pillow to reject obvious non-leaf photos."""
     try:
-        img = Image.open(file_stream).convert('RGB')
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         img = img.resize((100, 100))
         pixels = list(img.getdata())
         green_pixels = sum(1 for r, g, b in pixels if g > r and g > b and g > 40)
-        return (green_pixels / len(pixels)) >= 0.12
+        return (green_pixels / len(pixels)) >= 0.15
     except Exception:
         return False
 
-# Route 1: Serve Frontend UI
-@app.route('/', methods=['GET'])
-def home():
-    return send_from_directory(FRONTEND_DIR, 'index.html')
 
-# Route 2: API Health Check
-@app.route('/status', methods=['GET'])
-def status():
-    return jsonify({
-        'status': 'running',
-        'service': 'PLANTORA Backend API',
-        'database': 'SQLite connected (plantora.db)'
-    }), 200
-
-# Route 3: READ - Fetch All Supported Crops & Remedies
-@app.route('/api/crops', methods=['GET'])
-def get_crops():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('SELECT id, name, disease, confidence, remedy FROM crops')
-    rows = cursor.fetchall()
-    conn.close()
-
-    crops_list = [
-        {
-            'id': r[0],
-            'name': r[1].capitalize(),
-            'disease': r[2],
-            'confidence': r[3],
-            'remedy': r[4]
+def get_gemini_advice(crop: str, disease: str, language: str) -> dict:
+    """Uses Gemini API to generate safe, farmer-friendly advice in 5 languages."""
+    if not client:
+        return {
+            "explanation": "Gemini API key is missing in .env file.",
+            "precautions": ["Verify your .env configuration."],
+            "solutions": ["Consult a local agricultural extension officer."],
+            "disclaimer": "AI service unavailable. Please consult a local agricultural expert."
         }
-        for r in rows
-    ]
-    return jsonify({'status': 'success', 'total_crops': len(crops_list), 'crops': crops_list}), 200
 
-# Route 4: CREATE - Predict & Insert Scan into DB
-@app.route('/predict', methods=['POST'])
-def predict():
-    crop_name = request.form.get('crop', '').strip().lower()
+    prompt = f"""
+You are PLANTORA, a responsible agricultural assistant for Indian farmers.
+Crop: {crop}
+Estimated Disease Possibility: {disease}
+Target Language: {language}
 
+STRICT SAFETY RULES:
+1. Write the ENTIRE response strictly in simple, farmer-friendly {language}.
+2. NEVER invent specific chemical pesticide brand names or chemical dosages.
+3. Focus only on general verified agricultural precautions, sanitation, and safe organic/cultural management practices.
+4. Clearly state that this is an estimated possibility, not a guaranteed diagnosis.
+5. Return ONLY valid JSON with these exact keys:
+{{
+  "explanation": "2 simple sentences explaining what this disease possibility means",
+  "precautions": ["precaution 1", "precaution 2", "precaution 3"],
+  "solutions": ["safe action 1", "safe action 2", "safe action 3"],
+  "disclaimer": "Clear safety disclaimer advising consultation with a local agriculture officer"
+}}
+"""
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=prompt,
+        )
+        raw_text = response.text.strip()
+        if raw_text.startswith("```"):
+            raw_text = raw_text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        return json.loads(raw_text)
+    except Exception as e:
+        return {
+            "explanation": f"Could not generate AI explanation right now ({str(e)}).",
+            "precautions": ["Isolate affected leaves if possible.", "Avoid overhead watering."],
+            "solutions": ["Take a clear photo in daylight and consult a local agriculture officer."],
+            "disclaimer": "This is a preliminary estimate. Please consult a local agricultural expert before applying any treatment."
+        }
+
+
+@app.get("/")
+def serve_frontend():
+    return FileResponse(FRONTEND_PATH)
+
+
+@app.post("/predict")
+async def predict_disease(
+    crop: str = Form(...),
+    language: str = Form("English"),
+    image: UploadFile = File(...)
+):
+    crop_key = crop.lower().strip()
+    if crop_key not in PRELIMINARY_DISEASES:
+        raise HTTPException(status_code=400, detail="Unsupported crop selected.")
+
+    if image.content_type not in ["image/jpeg", "image/png", "image/jpg"]:
+        raise HTTPException(status_code=400, detail="Invalid file type. Please upload a JPG or PNG image.")
+
+    image_bytes = await image.read()
+    if not is_green_leaf(image_bytes):
+        return JSONResponse(
+            status_code=400,
+            content={"status": "error", "error": "Invalid image! Please upload or capture a clear green plant leaf photo."}
+        )
+
+    disease_name, confidence_label = PRELIMINARY_DISEASES[crop_key]
+    ai_advice = get_gemini_advice(crop_key.capitalize(), disease_name, language)
+
+    # Save scan to SQLite (including filename to match existing table schema)
+    safe_filename = image.filename or "camera_leaf.jpg"
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute('SELECT id, disease, confidence, remedy, buy_link FROM crops WHERE name = ?', (crop_name,))
-    crop_row = cursor.fetchone()
-
-    if not crop_row:
-        conn.close()
-        return jsonify({'error': 'Invalid or unsupported crop type.'}), 400
-
-    if 'image' not in request.files:
-        conn.close()
-        return jsonify({'error': 'No image file uploaded.'}), 400
-
-    file = request.files['image']
-    if file.filename == '' or not is_valid_image(file.filename):
-        conn.close()
-        return jsonify({'error': 'Invalid format. Please upload a JPG or PNG image.'}), 400
-
-    if not is_leaf_image(file.stream):
-        conn.close()
-        return jsonify({'error': 'Invalid image! Please upload a clear plant leaf photo.'}), 400
-
-    crop_id, disease, confidence, remedy, buy_link = crop_row
-    scan_time = datetime.now().strftime('%d-%m-%Y %I:%M %p')
-
     cursor.execute(
-        'INSERT INTO scans (crop_id, crop, filename, disease, confidence, status, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        (crop_id, crop_name.capitalize(), file.filename, disease, confidence, 'Pending', scan_time)
+        "INSERT INTO scans (crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?)",
+        (crop_key.capitalize(), disease_name, safe_filename, "Pending", timestamp)
     )
     conn.commit()
     conn.close()
 
-    return jsonify({
-        'status': 'success',
-        'crop': crop_name.capitalize(),
-        'uploaded_file': file.filename,
-        'prediction': disease,
-        'confidence': confidence,
-        'remedy': remedy,
-        'buy_link': buy_link,
-        'timestamp': scan_time
-    }), 200
+    return {
+        "status": "success",
+        "crop": crop_key.capitalize(),
+        "language": language,
+        "prediction": disease_name,
+        "confidence": confidence_label,
+        "explanation": ai_advice.get("explanation", ""),
+        "precautions": ai_advice.get("precautions", []),
+        "solutions": ai_advice.get("solutions", []),
+        "disclaimer": ai_advice.get("disclaimer", "")
+    }
 
-# Route 5: READ - Fetch Scan History
-@app.route('/history', methods=['GET'])
-def history():
+
+@app.get("/history")
+def get_history():
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.execute('SELECT id, crop, filename, disease, confidence, status, timestamp FROM scans ORDER BY id DESC LIMIT 10')
-    rows = cursor.fetchall()
+    cursor.execute("SELECT id, crop, disease, status, timestamp FROM scans ORDER BY id DESC LIMIT 10")
+    rows = [dict(row) for row in cursor.fetchall()]
     conn.close()
+    return {"status": "success", "history": rows}
 
-    history_list = [
-        {
-            'id': row[0],
-            'crop': row[1],
-            'filename': row[2],
-            'disease': row[3],
-            'confidence': row[4],
-            'status': row[5] or 'Pending',
-            'timestamp': row[6]
-        }
-        for row in rows
-    ]
-    return jsonify({'status': 'success', 'total_scans': len(history_list), 'history': history_list}), 200
 
-# Route 6: UPDATE - Mark a scan as Treated
-@app.route('/history/<int:scan_id>', methods=['PUT'])
-def update_scan(scan_id):
+@app.put("/history/{scan_id}")
+def mark_treated(scan_id: int):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("UPDATE scans SET status = 'Treated' WHERE id = ?", (scan_id,))
     conn.commit()
-    updated = cursor.rowcount
     conn.close()
+    return {"status": "success", "message": "Scan marked as Treated"}
 
-    if updated == 0:
-        return jsonify({'error': 'Scan record not found.'}), 404
-    return jsonify({'status': 'success', 'message': f'Scan #{scan_id} marked as Treated.'}), 200
 
-# Route 7: DELETE - Remove a scan record
-@app.route('/history/<int:scan_id>', methods=['DELETE'])
-def delete_scan(scan_id):
+@app.delete("/history/{scan_id}")
+def delete_scan(scan_id: int):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute('DELETE FROM scans WHERE id = ?', (scan_id,))
+    cursor.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
     conn.commit()
-    deleted = cursor.rowcount
     conn.close()
-
-    if deleted == 0:
-        return jsonify({'error': 'Scan record not found.'}), 404
-    return jsonify({'status': 'success', 'message': f'Scan #{scan_id} deleted.'}), 200
-
-# Route 8: View Both Database Tables
-@app.route('/db-tables', methods=['GET'])
-def db_tables():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('SELECT id, name, disease, confidence FROM crops')
-    crops = [{'id': r[0], 'name': r[1], 'disease': r[2], 'confidence': r[3]} for r in cursor.fetchall()]
-    cursor.execute('SELECT id, crop_id, crop, disease, status, timestamp FROM scans ORDER BY id DESC')
-    scans = [{'id': r[0], 'crop_id': r[1], 'crop': r[2], 'disease': r[3], 'status': r[4] or 'Pending', 'timestamp': r[5]} for r in cursor.fetchall()]
-    conn.close()
-    return jsonify({'database': 'plantora.db', 'tables': {'crops': crops, 'scans': scans}}), 200
-
-# Global JSON Error Handlers
-@app.errorhandler(404)
-def not_found(error):
-    return jsonify({'status': 'error', 'code': 404, 'message': 'API endpoint not found.'}), 404
-
-@app.errorhandler(405)
-def method_not_allowed(error):
-    return jsonify({'status': 'error', 'code': 405, 'message': 'HTTP method not allowed on this endpoint.'}), 405
-
-if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    return {"status": "success", "message": "Scan deleted"}

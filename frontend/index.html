@@ -3,19 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PLANTORA - Crop Health Monitor</title>
+    <title>PLANTORA - AI Crop Health Monitor</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #f0f7f4; display: flex; flex-direction: column; align-items: center; padding: 30px; }
-        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 580px; max-width: 95%; margin-bottom: 25px; }
-        h2, h3 { color: #2e7d32; text-align: center; }
-        label { font-weight: bold; display: block; margin-top: 15px; }
-        select, input, button.primary { width: 100%; padding: 10px; margin-top: 8px; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; }
-        button.primary { background: #2e7d32; color: white; font-weight: bold; border: none; cursor: pointer; margin-top: 20px; }
+        body { font-family: Arial, sans-serif; background: #f0f7f4; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); width: 620px; max-width: 95%; margin-bottom: 22px; box-sizing: border-box; position: relative; }
+        h2, h3 { color: #2e7d32; text-align: center; margin-top: 0; }
+        .lang-switch-btn { position: absolute; top: 16px; right: 16px; background: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        label { font-weight: bold; display: block; margin-top: 14px; color: #333; }
+        select, input[type="file"] { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; }
+        .btn-group { display: flex; gap: 10px; margin-top: 12px; }
+        button.primary, button.secondary, button.cancel-btn { width: 100%; padding: 11px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; }
+        button.primary { background: #2e7d32; color: white; margin-top: 16px; }
         button.primary:hover { background: #1b5e20; }
         button.primary:disabled { background: #9e9e9e; cursor: not-allowed; }
-        #loading { display: none; text-align: center; margin-top: 15px; color: #2e7d32; font-weight: bold; }
-        #result { margin-top: 20px; padding: 15px; background: #e8f5e9; border-radius: 5px; display: none; }
+        button.secondary { background: #0277bd; color: white; }
+        button.secondary:hover { background: #01579b; }
+        button.danger { background: #c62828; color: white; }
+        button.cancel-btn { background: #d32f2f; color: white; margin-top: 10px; width: auto; padding: 8px 20px; }
+        #cameraBox { display: none; margin-top: 14px; text-align: center; background: #fafafa; padding: 12px; border-radius: 8px; border: 1px dashed #2e7d32; }
+        video { width: 100%; max-height: 280px; border-radius: 8px; background: #000; }
+        #previewBox { display: none; margin-top: 14px; text-align: center; background: #f9fbe7; padding: 12px; border-radius: 8px; border: 1px solid #aed581; }
+        #previewImg { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #2e7d32; }
+        #confirmedBadge { display: none; color: #2e7d32; font-weight: bold; margin-top: 8px; font-size: 13px; }
+        #loadingBox { display: none; text-align: center; margin-top: 16px; padding: 12px; background: #e8f5e9; border-radius: 8px; color: #2e7d32; font-weight: bold; }
+        #result { margin-top: 20px; padding: 16px; background: #e8f5e9; border-radius: 8px; display: none; line-height: 1.5; }
         .error-box { background: #ffebee !important; color: #c62828; }
+        .disclaimer { margin-top: 12px; padding: 10px; background: #fff8e1; border-left: 4px solid #f57c00; font-size: 12.5px; color: #5d4037; border-radius: 4px; }
+        ul { margin: 6px 0 12px 20px; padding: 0; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
         th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
         th { background-color: #2e7d32; color: white; }
@@ -24,50 +38,317 @@
         .btn-del { background: #d32f2f; }
         .badge-treated { color: #2e7d32; font-weight: bold; }
         .badge-pending { color: #e65100; font-weight: bold; }
+
+        /* Language Welcome Modal */
+        #langModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 28px; border-radius: 14px; width: 380px; max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+        .lang-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+        .lang-btn { padding: 12px; font-size: 16px; font-weight: bold; border: 2px solid #2e7d32; background: #f1f8e9; color: #1b5e20; border-radius: 8px; cursor: pointer; }
+        .lang-btn:hover { background: #2e7d32; color: white; }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h2>🌿 PLANTORA</h2>
-        <p style="text-align:center; color:#555;">AI Crop Disease Detection & Full-Stack Integration</p>
 
-        <label for="crop">Select Crop:</label>
+    <!-- Language Selection Popup on Site Open -->
+    <div id="langModal">
+        <div class="modal-content">
+            <h2>🌿 PLANTORA</h2>
+            <p style="color:#444; margin-bottom:4px;"><strong>Select Your Language / మీ భాషను ఎంచుకోండి</strong></p>
+            <div class="lang-grid">
+                <button class="lang-btn" onclick="selectLanguage('Telugu')">తెలుగు (Telugu)</button>
+                <button class="lang-btn" onclick="selectLanguage('English')">English</button>
+                <button class="lang-btn" onclick="selectLanguage('Hindi')">हिन्दी (Hindi)</button>
+                <button class="lang-btn" onclick="selectLanguage('Tamil')">தமிழ் (Tamil)</button>
+                <button class="lang-btn" onclick="selectLanguage('Kannada')">ಕನ್ನಡ (Kannada)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <button class="lang-switch-btn" onclick="openLangModal()">🌐 <span id="currentLangLabel">English</span></button>
+        <h2>🌿 PLANTORA</h2>
+        <p id="uiSubtitle" style="text-align:center; color:#555; margin-top:-6px;">AI-Powered Crop Health Assistant</p>
+
+        <label for="crop" id="uiCropLabel">Select Crop:</label>
         <select id="crop">
-            <option value="rice">Rice</option>
-            <option value="tomato">Tomato</option>
-            <option value="potato">Potato</option>
-            <option value="chilli">Chilli</option>
+            <option value="rice" id="optRice">Rice</option>
+            <option value="tomato" id="optTomato">Tomato</option>
+            <option value="potato" id="optPotato">Potato</option>
+            <option value="chilli" id="optChilli">Chilli</option>
         </select>
 
-        <label for="image">Upload Leaf Image (JPG/PNG):</label>
-        <input type="file" id="image" accept=".jpg,.jpeg,.png">
+        <label for="image" id="uiUploadLabel">Option 1: Upload Leaf Image (Gallery)</label>
+        <input type="file" id="image" accept=".jpg,.jpeg,.png" onchange="handleFileSelect(event)">
 
-        <button id="analyzeBtn" class="primary" onclick="predictDisease()">Analyze Crop</button>
+        <label id="uiCameraLabel">Option 2: Capture Live Photo (Direct Camera)</label>
+        <div class="btn-group">
+            <button type="button" class="secondary" id="uiOpenCamBtn" onclick="openCamera()">📷 Open Camera</button>
+        </div>
 
-        <div id="loading">⏳ Analyzing leaf image and communicating with backend...</div>
+        <div id="cameraBox">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas" style="display:none;"></canvas>
+            <div class="btn-group">
+                <button type="button" class="secondary" style="background:#2e7d32;" id="uiCaptureBtn" onclick="capturePhoto()">📸 Capture Photo</button>
+                <button type="button" class="secondary danger" id="uiCloseCamBtn" onclick="closeCamera()">❌ Close Camera</button>
+            </div>
+        </div>
+
+        <div id="previewBox">
+            <p id="uiPreviewTitle" style="font-size:13px; color:#2e7d32; font-weight:bold; margin-bottom:8px;">Check Your Leaf Photo:</p>
+            <img id="previewImg" alt="Leaf preview">
+            <div id="previewActions" class="btn-group">
+                <button type="button" class="secondary" style="background:#2e7d32;" id="uiOkBtn" onclick="confirmPhoto()">✅ OK (Use This Photo)</button>
+                <button type="button" class="secondary danger" id="uiRetakeBtn" onclick="retakePhoto()">🔄 Retake / Remove</button>
+            </div>
+            <div id="confirmedBadge">✅ Photo Confirmed! Click Analyze below.</div>
+        </div>
+
+        <button id="analyzeBtn" class="primary" onclick="predictDisease()" disabled>Analyze Crop</button>
+
+        <div id="loadingBox">
+            <div id="uiLoadingText">⏳ Analyzing leaf image & generating guidance...</div>
+            <button type="button" class="cancel-btn" id="uiCancelBtn" onclick="cancelAnalysis()">❌ Cancel</button>
+        </div>
+
         <div id="result"></div>
     </div>
 
     <div class="card">
-        <h3>📜 Recent Scan History (Live Database Sync)</h3>
+        <h3 id="uiHistoryTitle">📜 Recent Scan History</h3>
         <table>
             <thead>
                 <tr>
-                    <th>Crop</th>
-                    <th>Disease</th>
-                    <th>Status</th>
-                    <th>Time</th>
-                    <th>Actions</th>
+                    <th id="thCrop">Crop</th>
+                    <th id="thDisease">Estimated Disease</th>
+                    <th id="thStatus">Status</th>
+                    <th id="thTime">Time</th>
+                    <th id="thActions">Actions</th>
                 </tr>
             </thead>
             <tbody id="historyBody">
-                <tr><td colspan="5" style="text-align:center;">Loading scan history...</td></tr>
+                <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
             </tbody>
         </table>
     </div>
 
     <script>
-        const API_BASE_URL = 'http://127.0.0.1:5000';
+        const API_BASE_URL = 'http://127.0.0.1:8000';
+        let selectedLanguage = 'English';
+        let cameraStream = null;
+        let capturedBlob = null;
+        let lastInputSource = null; // 'camera' or 'gallery'
+        let isPhotoConfirmed = false;
+        let abortController = null;
+
+        const UI_TEXT = {
+            English: {
+                subtitle: "AI-Powered Crop Health Assistant",
+                cropLabel: "Select Crop:",
+                rice: "Rice", tomato: "Tomato", potato: "Potato", chilli: "Chilli",
+                uploadLabel: "Option 1: Upload Leaf Image (Gallery)",
+                cameraLabel: "Option 2: Capture Live Photo (Direct Camera)",
+                openCam: "📷 Open Camera", capture: "📸 Capture Photo", closeCam: "❌ Close Camera",
+                previewTitle: "Check Your Leaf Photo:",
+                okBtn: "✅ OK (Use This Photo)", retakeBtn: "🔄 Retake / Remove",
+                confirmed: "✅ Photo Confirmed! Click Analyze below.",
+                analyze: "Analyze Crop", analyzing: "Analyzing...",
+                loading: "⏳ Analyzing leaf image & generating guidance...",
+                cancel: "❌ Cancel",
+                cancelledMsg: "Analysis cancelled by user.",
+                historyTitle: "📜 Recent Scan History",
+                thCrop: "Crop", thDisease: "Estimated Disease", thStatus: "Status", thTime: "Time", thActions: "Actions"
+            },
+            Telugu: {
+                subtitle: "AI ఆధారిత పంట ఆరోగ్య సహాయకుడు",
+                cropLabel: "పంటను ఎంచుకోండి:",
+                rice: "వరి (Rice)", tomato: "టమాటా (Tomato)", potato: "బంగాళాదుంప (Potato)", chilli: "మిరప (Chilli)",
+                uploadLabel: "ఎంపిక 1: ఆకు ఫోటో అప్‌లోడ్ చేయండి (గ్యాలరీ)",
+                cameraLabel: "ఎంపిక 2: లైవ్ ఫోటో తీయండి (కెమెరా)",
+                openCam: "📷 కెమెరా తెరవండి", capture: "📸 ఫోటో తీయండి", closeCam: "❌ కెమెరా మూసివేయండి",
+                previewTitle: "మీరు తీసిన ఆకు ఫోటోను సరిచూసుకోండి:",
+                okBtn: "✅ సరే (ఈ ఫోటో వాడండి)", retakeBtn: "🔄 మళ్ళీ తీయండి",
+                confirmed: "✅ ఫోటో నిర్ధారించబడింది! కింద 'పరీక్షించండి' నొక్కండి.",
+                analyze: "పంటను పరీక్షించండి", analyzing: "పరీక్షిస్తోంది...",
+                loading: "⏳ ఆకు ఫోటోను పరీక్షిస్తోంది, దయచేసి వేచి ఉండండి...",
+                cancel: "❌ రద్దు చేయండి (Cancel)",
+                cancelledMsg: "పరీక్ష రద్దు చేయబడింది.",
+                historyTitle: "📜 ఇటీవలి స్కాన్ చరిత్ర",
+                thCrop: "పంట", thDisease: "అంచనా వ్యాధి", thStatus: "స్థితి", thTime: "సమయం", thActions: "చర్యలు"
+            },
+            Hindi: {
+                subtitle: "AI आधारित फसल स्वास्थ्य सहायक",
+                cropLabel: "फसल चुनें:",
+                rice: "धान (Rice)", tomato: "टमाटर (Tomato)", potato: "आलू (Potato)", chilli: "मिर्च (Chilli)",
+                uploadLabel: "विकल्प 1: पत्ते की फोटो अपलोड करें (गैलरी)",
+                cameraLabel: "विकल्प 2: लाइव फोटो लें (कैमरा)",
+                openCam: "📷 कैमरा खोलें", capture: "📸 फोटो लें", closeCam: "❌ कैमरा बंद करें",
+                previewTitle: "अपनी पत्ते की फोटो जांचें:",
+                okBtn: "✅ ठीक है (यही फोटो उपयोग करें)", retakeBtn: "🔄 फिर से लें",
+                confirmed: "✅ फोटो कन्फर्म हो गई! नीचे 'जांच करें' दबाएं।",
+                analyze: "फसल की जांच करें", analyzing: "जांच हो रही है...",
+                loading: "⏳ पत्ते की फोटो की जांच हो रही है, कृपया प्रतीक्षा करें...",
+                cancel: "❌ रद्द करें (Cancel)",
+                cancelledMsg: "जांच रद्द कर दी गई।",
+                historyTitle: "📜 हाल का स्कैन इतिहास",
+                thCrop: "फसल", thDisease: "अनुमानित रोग", thStatus: "स्थिति", thTime: "समय", thActions: "कार्रवाई"
+            },
+            Tamil: {
+                subtitle: "AI பயிர் ஆரோக்கிய உதவியாளர்",
+                cropLabel: "பயிரைத் தேர்ந்தெடுக்கவும்:",
+                rice: "நெல் (Rice)", tomato: "தக்காளி (Tomato)", potato: "உருளைக்கிழங்கு (Potato)", chilli: "மிளகாய் (Chilli)",
+                uploadLabel: "விருப்பம் 1: இலை புகைப்படத்தைப் பதிவேற்றவும்",
+                cameraLabel: "விருப்பம் 2: நேரடி புகைப்படம் எடுக்கவும் (கேமரா)",
+                openCam: "📷 கேமராவைத் திற", capture: "📸 புகைப்படம் எடு", closeCam: "❌ கேமராவை மூடு",
+                previewTitle: "உங்கள் இலை புகைப்படத்தைச் சரிபார்க்கவும்:",
+                okBtn: "✅ சரி (இதைப் பயன்படுத்து)", retakeBtn: "🔄 மீண்டும் எடு",
+                confirmed: "✅ புகைப்படம் உறுதி செய்யப்பட்டது! கீழே அழுத்தவும்.",
+                analyze: "பயிரை ஆராய்க", analyzing: "ஆராய்கிறது...",
+                loading: "⏳ இலை புகைப்படம் ஆராயப்படுகிறது, காத்திருக்கவும்...",
+                cancel: "❌ ரத்து செய் (Cancel)",
+                cancelledMsg: "ஆய்வு ரத்து செய்யப்பட்டது.",
+                historyTitle: "📜 சமீபத்திய ஸ்கேன் வரலாறு",
+                thCrop: "பயிர்", thDisease: "கணிக்கப்பட்ட நோய்", thStatus: "நிலை", thTime: "நேரம்", thActions: "செயல்கள்"
+            },
+            Kannada: {
+                subtitle: "AI ಬೆಳೆ ಆರೋಗ್ಯ ಸಹಾಯಕ",
+                cropLabel: "ಬೆಳೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
+                rice: "ಭತ್ತ (Rice)", tomato: "ಟೊಮೆಟೊ (Tomato)", potato: "ಆಲೂಗಡ್ಡೆ (Potato)", chilli: "ಮೆಣಸಿನಕಾಯಿ (Chilli)",
+                uploadLabel: "ಆಯ್ಕೆ 1: ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಗ್ಯಾಲರಿ)",
+                cameraLabel: "ಆಯ್ಕೆ 2: ಲೈವ್ ಫೋಟೋ ತೆಗೆಯಿರಿ (ಕ್ಯಾಮೆರಾ)",
+                openCam: "📷 ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ", capture: "📸 ಫೋಟೋ ತೆಗೆಯಿರಿ", closeCam: "❌ ಕ್ಯಾಮೆರಾ ಮುಚ್ಚಿ",
+                previewTitle: "ನಿಮ್ಮ ಎಲೆಯ ಫೋಟೋವನ್ನು ಪರಿಶೀಲಿಸಿ:",
+                okBtn: "✅ ಸರಿ (ಈ ಫೋಟೋ ಬಳಸಿ)", retakeBtn: "🔄 ಮತ್ತೆ ತೆಗೆಯಿರಿ",
+                confirmed: "✅ ಫೋಟೋ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ಕೆಳಗೆ 'ಪರಿಶೀಲಿಸಿ' ಒತ್ತಿರಿ.",
+                analyze: "ಬೆಳೆ ಪರಿಶೀಲಿಸಿ", analyzing: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+                loading: "⏳ ಎಲೆಯ ಫೋಟೋ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ, ದಯವಿಟ್ಟು ಕಾಯಿರಿ...",
+                cancel: "❌ ರದ್ದುಮಾಡಿ (Cancel)",
+                cancelledMsg: "ಪರಿಶೀಲನೆ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
+                historyTitle: "📜 ಇತ್ತೀಚಿನ ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ",
+                thCrop: "ಬೆಳೆ", thDisease: "ಅಂದಾಜು ರೋಗ", thStatus: "ಸ್ಥಿತಿ", thTime: "ಸಮಯ", thActions: "ಕ್ರಿಯೆಗಳು"
+            }
+        };
+
+        function selectLanguage(lang) {
+            selectedLanguage = lang;
+            document.getElementById('langModal').style.display = 'none';
+            document.getElementById('currentLangLabel').innerText = lang;
+            const t = UI_TEXT[lang] || UI_TEXT.English;
+
+            document.getElementById('uiSubtitle').innerText = t.subtitle;
+            document.getElementById('uiCropLabel').innerText = t.cropLabel;
+            document.getElementById('optRice').innerText = t.rice;
+            document.getElementById('optTomato').innerText = t.tomato;
+            document.getElementById('optPotato').innerText = t.potato;
+            document.getElementById('optChilli').innerText = t.chilli;
+            document.getElementById('uiUploadLabel').innerText = t.uploadLabel;
+            document.getElementById('uiCameraLabel').innerText = t.cameraLabel;
+            document.getElementById('uiOpenCamBtn').innerText = t.openCam;
+            document.getElementById('uiCaptureBtn').innerText = t.capture;
+            document.getElementById('uiCloseCamBtn').innerText = t.closeCam;
+            document.getElementById('uiPreviewTitle').innerText = t.previewTitle;
+            document.getElementById('uiOkBtn').innerText = t.okBtn;
+            document.getElementById('uiRetakeBtn').innerText = t.retakeBtn;
+            document.getElementById('confirmedBadge').innerText = t.confirmed;
+            document.getElementById('analyzeBtn').innerText = t.analyze;
+            document.getElementById('uiLoadingText').innerText = t.loading;
+            document.getElementById('uiCancelBtn').innerText = t.cancel;
+            document.getElementById('uiHistoryTitle').innerText = t.historyTitle;
+            document.getElementById('thCrop').innerText = t.thCrop;
+            document.getElementById('thDisease').innerText = t.thDisease;
+            document.getElementById('thStatus').innerText = t.thStatus;
+            document.getElementById('thTime').innerText = t.thTime;
+            document.getElementById('thActions').innerText = t.thActions;
+        }
+
+        function openLangModal() {
+            document.getElementById('langModal').style.display = 'flex';
+        }
+
+        function showPreviewForConfirmation(imgSrc, source) {
+            lastInputSource = source;
+            isPhotoConfirmed = false;
+            document.getElementById('previewImg').src = imgSrc;
+            document.getElementById('previewBox').style.display = 'block';
+            document.getElementById('previewActions').style.display = 'flex';
+            document.getElementById('confirmedBadge').style.display = 'none';
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('result').style.display = 'none';
+        }
+
+        function confirmPhoto() {
+            isPhotoConfirmed = true;
+            document.getElementById('previewActions').style.display = 'none';
+            document.getElementById('confirmedBadge').style.display = 'block';
+            document.getElementById('analyzeBtn').disabled = false;
+        }
+
+        function retakePhoto() {
+            capturedBlob = null;
+            isPhotoConfirmed = false;
+            document.getElementById('image').value = '';
+            document.getElementById('previewBox').style.display = 'none';
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('result').style.display = 'none';
+            if (lastInputSource === 'camera') {
+                openCamera();
+            }
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                capturedBlob = null;
+                closeCamera();
+                const reader = new FileReader();
+                reader.onload = (e) => showPreviewForConfirmation(e.target.result, 'gallery');
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function openCamera() {
+            const cameraBox = document.getElementById('cameraBox');
+            const video = document.getElementById('video');
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' }
+                });
+                video.srcObject = cameraStream;
+                cameraBox.style.display = 'block';
+            } catch (err) {
+                alert('Could not access camera. Please allow camera permission or use Gallery Upload.');
+            }
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            canvas.toBlob((blob) => {
+                capturedBlob = blob;
+                document.getElementById('image').value = '';
+                closeCamera();
+                showPreviewForConfirmation(URL.createObjectURL(blob), 'camera');
+            }, 'image/jpeg', 0.9);
+        }
+
+        function closeCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            document.getElementById('cameraBox').style.display = 'none';
+        }
+
+        function cancelAnalysis() {
+            if (abortController) {
+                abortController.abort();
+                abortController = null;
+            }
+        }
 
         async function loadHistory() {
             const tbody = document.getElementById('historyBody');
@@ -89,10 +370,10 @@
                         </tr>
                     `).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No scans yet. Upload a leaf image to begin.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No scans yet.</td></tr>';
                 }
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Failed to connect to backend server.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Failed to connect to FastAPI backend.</td></tr>';
             }
         }
 
@@ -108,57 +389,79 @@
 
         async function predictDisease() {
             const crop = document.getElementById('crop').value;
-            const imageFile = document.getElementById('image').files[0];
+            const galleryFile = document.getElementById('image').files[0];
             const resultDiv = document.getElementById('result');
-            const loadingDiv = document.getElementById('loading');
+            const loadingBox = document.getElementById('loadingBox');
             const analyzeBtn = document.getElementById('analyzeBtn');
+            const t = UI_TEXT[selectedLanguage] || UI_TEXT.English;
 
             resultDiv.classList.remove('error-box');
 
-            if (!imageFile) {
+            if ((!galleryFile && !capturedBlob) || !isPhotoConfirmed) {
                 resultDiv.style.display = 'block';
                 resultDiv.classList.add('error-box');
-                resultDiv.innerHTML = '<p><strong>Validation Error:</strong> Please select a leaf image before analyzing.</p>';
+                resultDiv.innerHTML = '<p><strong>Validation Error:</strong> Please select/capture a leaf image and click OK first.</p>';
                 return;
             }
 
-            // Prevent duplicate submissions & show loading state
             analyzeBtn.disabled = true;
-            analyzeBtn.innerText = 'Analyzing...';
-            loadingDiv.style.display = 'block';
+            analyzeBtn.innerText = t.analyzing;
+            loadingBox.style.display = 'block';
             resultDiv.style.display = 'none';
 
             const formData = new FormData();
             formData.append('crop', crop);
-            formData.append('image', imageFile);
+            formData.append('language', selectedLanguage);
+            if (capturedBlob) {
+                formData.append('image', capturedBlob, 'camera_leaf.jpg');
+            } else {
+                formData.append('image', galleryFile);
+            }
+
+            abortController = new AbortController();
 
             try {
-                const response = await fetch(`${API_BASE_URL}/predict`, { method: 'POST', body: formData });
+                const response = await fetch(`${API_BASE_URL}/predict`, {
+                    method: 'POST',
+                    body: formData,
+                    signal: abortController.signal
+                });
                 const data = await response.json();
 
                 resultDiv.style.display = 'block';
                 if (response.ok && data.status === 'success') {
+                    const precautionsList = (data.precautions || []).map(p => `<li>${p}</li>`).join('');
+                    const solutionsList = (data.solutions || []).map(s => `<li>${s}</li>`).join('');
+
                     resultDiv.innerHTML = `
-                        <h3>Result: ${data.prediction}</h3>
-                        <p><strong>Crop:</strong> ${data.crop}</p>
+                        <h3>🌱 ${data.prediction}</h3>
+                        <p><strong>Crop:</strong> ${data.crop} | <strong>Language:</strong> ${data.language}</p>
                         <p><strong>Estimated Possibility:</strong> ${data.confidence}</p>
-                        <p><strong>Recommended Action:</strong> ${data.remedy}</p>
-                        <p style="font-size:12px; color:#555;"><em>Disclaimer: This is an AI-assisted preliminary estimate. Please consult a local agricultural expert before applying treatments.</em></p>
+                        <p>${data.explanation}</p>
+                        <p><strong>🛡️ Precautions:</strong></p>
+                        <ul>${precautionsList}</ul>
+                        <p><strong>✅ Safe Recommended Actions:</strong></p>
+                        <ul>${solutionsList}</ul>
+                        <div class="disclaimer"><strong>⚠️ Disclaimer:</strong> ${data.disclaimer}</div>
                     `;
                     loadHistory();
                 } else {
                     resultDiv.classList.add('error-box');
-                    resultDiv.innerHTML = `<p><strong>Error:</strong> ${data.error || 'Unable to process request.'}</p>`;
+                    resultDiv.innerHTML = `<p><strong>Error:</strong> ${data.error || data.detail || 'Unable to process request.'}</p>`;
                 }
             } catch (err) {
                 resultDiv.style.display = 'block';
                 resultDiv.classList.add('error-box');
-                resultDiv.innerHTML = '<p><strong>Connection Error:</strong> Could not reach the backend server. Please ensure Flask is running.</p>';
+                if (err.name === 'AbortError') {
+                    resultDiv.innerHTML = `<p><strong>Cancelled:</strong> ${t.cancelledMsg}</p>`;
+                } else {
+                    resultDiv.innerHTML = '<p><strong>Connection Error:</strong> Could not reach the FastAPI backend. Please ensure Uvicorn is running on port 8000.</p>';
+                }
             } finally {
-                // Re-enable button & hide loading indicator
+                abortController = null;
                 analyzeBtn.disabled = false;
-                analyzeBtn.innerText = 'Analyze Crop';
-                loadingDiv.style.display = 'none';
+                analyzeBtn.innerText = t.analyze;
+                loadingBox.style.display = 'none';
             }
         }
 
