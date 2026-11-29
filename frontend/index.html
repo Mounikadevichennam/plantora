@@ -5,46 +5,358 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PLANTORA - AI Crop Health Monitor</title>
     <style>
-        body { font-family: Arial, sans-serif; background: #f0f7f4; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
-        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); width: 620px; max-width: 95%; margin-bottom: 22px; box-sizing: border-box; position: relative; }
-        h2, h3 { color: #2e7d32; text-align: center; margin-top: 0; }
-        .lang-switch-btn { position: absolute; top: 16px; right: 16px; background: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
-        label { font-weight: bold; display: block; margin-top: 14px; color: #333; }
-        select, input[type="file"] { width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; }
-        .btn-group { display: flex; gap: 10px; margin-top: 12px; }
-        button.primary, button.secondary, button.cancel-btn { width: 100%; padding: 11px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; }
-        button.primary { background: #2e7d32; color: white; margin-top: 16px; }
-        button.primary:hover { background: #1b5e20; }
-        button.primary:disabled { background: #9e9e9e; cursor: not-allowed; }
-        button.secondary { background: #0277bd; color: white; }
-        button.secondary:hover { background: #01579b; }
-        button.danger { background: #c62828; color: white; }
-        button.cancel-btn { background: #d32f2f; color: white; margin-top: 10px; width: auto; padding: 8px 20px; }
-        #cameraBox { display: none; margin-top: 14px; text-align: center; background: #fafafa; padding: 12px; border-radius: 8px; border: 1px dashed #2e7d32; }
-        video { width: 100%; max-height: 280px; border-radius: 8px; background: #000; }
-        #previewBox { display: none; margin-top: 14px; text-align: center; background: #f9fbe7; padding: 12px; border-radius: 8px; border: 1px solid #aed581; }
-        #previewImg { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #2e7d32; }
-        #confirmedBadge { display: none; color: #2e7d32; font-weight: bold; margin-top: 8px; font-size: 13px; }
-        #loadingBox { display: none; text-align: center; margin-top: 16px; padding: 12px; background: #e8f5e9; border-radius: 8px; color: #2e7d32; font-weight: bold; }
-        #result { margin-top: 20px; padding: 16px; background: #e8f5e9; border-radius: 8px; display: none; line-height: 1.5; }
-        .error-box { background: #ffebee !important; color: #c62828; }
-        .disclaimer { margin-top: 12px; padding: 10px; background: #fff8e1; border-left: 4px solid #f57c00; font-size: 12.5px; color: #5d4037; border-radius: 4px; }
+        :root {
+            --primary: #2e7d32;
+            --primary-dark: #1b5e20;
+            --secondary: #0277bd;
+            --secondary-dark: #01579b;
+            --danger: #c62828;
+            --bg: #f0f7f4;
+            --card-bg: #ffffff;
+            --text: #263238;
+            --muted: #607d8b;
+            --border: #dce7e1;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 14px;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 680px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h2 {
+            color: var(--primary);
+            margin: 0;
+            font-size: 1.6rem;
+        }
+
+        h3 {
+            color: var(--primary);
+            margin: 0 0 12px 0;
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            margin: 0 0 18px 0;
+            font-size: 0.95rem;
+        }
+
+        .lang-switch-btn {
+            background: #e8f5e9;
+            color: var(--primary-dark);
+            border: 1px solid var(--primary);
+            padding: 7px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .lang-switch-btn:hover { background: #c8e6c9; }
+
+        label {
+            font-weight: 600;
+            display: block;
+            margin-top: 16px;
+            margin-bottom: 6px;
+            font-size: 0.92rem;
+            color: var(--text);
+        }
+
+        select, input[type="file"] {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1px solid #cfd8dc;
+            font-size: 0.95rem;
+            background: #fafafa;
+            transition: border-color 0.2s;
+        }
+
+        select:focus, input[type="file"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #fff;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button.primary, button.secondary, button.cancel-btn {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:active { transform: scale(0.99); }
+        button.primary { background: var(--primary); color: #fff; margin-top: 18px; }
+        button.primary:hover { background: var(--primary-dark); }
+        button.primary:disabled { background: #b0bec5; cursor: not-allowed; }
+        button.secondary { background: var(--secondary); color: #fff; }
+        button.secondary:hover { background: var(--secondary-dark); }
+        button.success { background: var(--primary); color: #fff; }
+        button.success:hover { background: var(--primary-dark); }
+        button.danger { background: var(--danger); color: #fff; }
+        button.danger:hover { background: #8e0000; }
+        button.cancel-btn { background: var(--danger); color: #fff; width: auto; padding: 8px 20px; margin-top: 12px; }
+
+        /* Inline Toast Notification */
+        #toast {
+            display: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 14px;
+            text-align: center;
+        }
+        .toast-info { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+        .toast-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+        .toast-success { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+
+        #cameraBox {
+            display: none;
+            margin-top: 14px;
+            text-align: center;
+            background: #fafafa;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px dashed var(--primary);
+        }
+
+        video {
+            width: 100%;
+            max-height: 280px;
+            border-radius: 8px;
+            background: #000;
+            object-fit: cover;
+        }
+
+        #previewBox {
+            display: none;
+            margin-top: 16px;
+            text-align: center;
+            background: #f9fbe7;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid #aed581;
+        }
+
+        #previewImg {
+            max-width: 100%;
+            max-height: 230px;
+            border-radius: 8px;
+            border: 2px solid var(--primary);
+        }
+
+        #confirmedBadge {
+            display: none;
+            color: var(--primary-dark);
+            font-weight: 600;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+
+        /* Loading Box + Spinner */
+        #loadingBox {
+            display: none;
+            text-align: center;
+            margin-top: 16px;
+            padding: 16px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            color: var(--primary-dark);
+            font-weight: 600;
+        }
+
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 4px solid #c8e6c9;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+            margin: 0 auto 10px auto;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        #result {
+            margin-top: 20px;
+            padding: 18px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            display: none;
+            line-height: 1.55;
+            border: 1px solid #c8e6c9;
+        }
+
+        .error-box {
+            background: #ffebee !important;
+            color: #c62828;
+            border-color: #ef9a9a !important;
+        }
+
+        .disclaimer {
+            margin-top: 14px;
+            padding: 10px 12px;
+            background: #fff8e1;
+            border-left: 4px solid #f57c00;
+            font-size: 0.85rem;
+            color: #5d4037;
+            border-radius: 4px;
+        }
+
         ul { margin: 6px 0 12px 20px; padding: 0; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background-color: #2e7d32; color: white; }
-        .btn-small { padding: 4px 8px; font-size: 11px; border: none; border-radius: 4px; cursor: pointer; color: white; margin-right: 4px; }
+        li { margin-bottom: 4px; }
+
+        /* Responsive Table Wrapper */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            min-width: 480px;
+            border-collapse: collapse;
+            margin-top: 6px;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 10px 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:nth-child(even) { background-color: #fafafa; }
+
+        .btn-small {
+            padding: 5px 9px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+            margin-right: 4px;
+        }
+
         .btn-treat { background: #1976d2; }
         .btn-del { background: #d32f2f; }
-        .badge-treated { color: #2e7d32; font-weight: bold; }
-        .badge-pending { color: #e65100; font-weight: bold; }
+        .badge-treated { color: var(--primary); font-weight: 700; }
+        .badge-pending { color: #e65100; font-weight: 700; }
 
         /* Language Welcome Modal */
-        #langModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-        .modal-content { background: white; padding: 28px; border-radius: 14px; width: 380px; max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
-        .lang-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-        .lang-btn { padding: 12px; font-size: 16px; font-weight: bold; border: 2px solid #2e7d32; background: #f1f8e9; color: #1b5e20; border-radius: 8px; cursor: pointer; }
-        .lang-btn:hover { background: #2e7d32; color: white; }
+        #langModal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 16px;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 26px 22px;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .lang-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .lang-btn {
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: 2px solid var(--primary);
+            background: #f1f8e9;
+            color: var(--primary-dark);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .lang-btn:hover { background: var(--primary); color: white; }
+
+        /* Mobile Responsive Adjustments */
+        @media (max-width: 600px) {
+            body { padding: 12px 10px; }
+            .card { padding: 18px 14px; }
+            h2 { font-size: 1.35rem; }
+            .btn-group { flex-direction: column; }
+            .lang-switch-btn { padding: 6px 10px; font-size: 0.8rem; }
+        }
     </style>
 </head>
 <body>
@@ -53,7 +365,7 @@
     <div id="langModal">
         <div class="modal-content">
             <h2>🌿 PLANTORA</h2>
-            <p style="color:#444; margin-bottom:4px;"><strong>Select Your Language / మీ భాషను ఎంచుకోండి</strong></p>
+            <p style="color:#444; margin: 8px 0 4px 0;"><strong>Select Your Language / మీ భాషను ఎంచుకోండి</strong></p>
             <div class="lang-grid">
                 <button class="lang-btn" onclick="selectLanguage('Telugu')">తెలుగు (Telugu)</button>
                 <button class="lang-btn" onclick="selectLanguage('English')">English</button>
@@ -64,80 +376,91 @@
         </div>
     </div>
 
-    <div class="card">
-        <button class="lang-switch-btn" onclick="openLangModal()">🌐 <span id="currentLangLabel">English</span></button>
-        <h2>🌿 PLANTORA</h2>
-        <p id="uiSubtitle" style="text-align:center; color:#555; margin-top:-6px;">AI-Powered Crop Health Assistant</p>
+    <div class="container">
+        <div class="card">
+            <div class="header-row">
+                <div class="brand">
+                    <h2>🌿 PLANTORA</h2>
+                </div>
+                <button class="lang-switch-btn" onclick="openLangModal()">🌐 <span id="currentLangLabel">English</span></button>
+            </div>
+            <p id="uiSubtitle" class="subtitle">AI-Powered Crop Health Assistant</p>
 
-        <label for="crop" id="uiCropLabel">Select Crop:</label>
-        <select id="crop">
-            <option value="rice" id="optRice">Rice</option>
-            <option value="tomato" id="optTomato">Tomato</option>
-            <option value="potato" id="optPotato">Potato</option>
-            <option value="chilli" id="optChilli">Chilli</option>
-        </select>
+            <div id="toast"></div>
 
-        <label for="image" id="uiUploadLabel">Option 1: Upload Leaf Image (Gallery)</label>
-        <input type="file" id="image" accept=".jpg,.jpeg,.png" onchange="handleFileSelect(event)">
+            <label for="crop" id="uiCropLabel">Select Crop:</label>
+            <select id="crop">
+                <option value="rice" id="optRice">Rice</option>
+                <option value="tomato" id="optTomato">Tomato</option>
+                <option value="potato" id="optPotato">Potato</option>
+                <option value="chilli" id="optChilli">Chilli</option>
+            </select>
 
-        <label id="uiCameraLabel">Option 2: Capture Live Photo (Direct Camera)</label>
-        <div class="btn-group">
-            <button type="button" class="secondary" id="uiOpenCamBtn" onclick="openCamera()">📷 Open Camera</button>
-        </div>
+            <label for="image" id="uiUploadLabel">Option 1: Upload Leaf Image (Gallery)</label>
+            <input type="file" id="image" accept=".jpg,.jpeg,.png" onchange="handleFileSelect(event)">
 
-        <div id="cameraBox">
-            <video id="video" autoplay playsinline></video>
-            <canvas id="canvas" style="display:none;"></canvas>
+            <label id="uiCameraLabel">Option 2: Capture Live Photo (Direct Camera)</label>
             <div class="btn-group">
-                <button type="button" class="secondary" style="background:#2e7d32;" id="uiCaptureBtn" onclick="capturePhoto()">📸 Capture Photo</button>
-                <button type="button" class="secondary danger" id="uiCloseCamBtn" onclick="closeCamera()">❌ Close Camera</button>
+                <button type="button" class="secondary" id="uiOpenCamBtn" onclick="openCamera()">📷 Open Camera</button>
+            </div>
+
+            <div id="cameraBox">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas" style="display:none;"></canvas>
+                <div class="btn-group">
+                    <button type="button" class="secondary success" id="uiCaptureBtn" onclick="capturePhoto()">📸 Capture Photo</button>
+                    <button type="button" class="secondary danger" id="uiCloseCamBtn" onclick="closeCamera()">❌ Close Camera</button>
+                </div>
+            </div>
+
+            <div id="previewBox">
+                <p id="uiPreviewTitle" style="font-size:0.9rem; color:#2e7d32; font-weight:600; margin:0 0 10px 0;">Check Your Leaf Photo:</p>
+                <img id="previewImg" alt="Leaf preview">
+                <div id="previewActions" class="btn-group">
+                    <button type="button" class="secondary success" id="uiOkBtn" onclick="confirmPhoto()">✅ OK (Use This Photo)</button>
+                    <button type="button" class="secondary danger" id="uiRetakeBtn" onclick="retakePhoto()">🔄 Retake / Remove</button>
+                </div>
+                <div id="confirmedBadge">✅ Photo Confirmed! Click Analyze below.</div>
+            </div>
+
+            <button id="analyzeBtn" class="primary" onclick="predictDisease()" disabled>Analyze Crop</button>
+
+            <div id="loadingBox">
+                <div class="spinner"></div>
+                <div id="uiLoadingText">⏳ Analyzing leaf image & generating guidance...</div>
+                <button type="button" class="cancel-btn" id="uiCancelBtn" onclick="cancelAnalysis()">❌ Cancel</button>
+            </div>
+
+            <div id="result"></div>
+        </div>
+
+        <div class="card">
+            <h3 id="uiHistoryTitle">📜 Recent Scan History</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th id="thCrop">Crop</th>
+                            <th id="thDisease">Estimated Disease</th>
+                            <th id="thStatus">Status</th>
+                            <th id="thTime">Time</th>
+                            <th id="thActions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
-
-        <div id="previewBox">
-            <p id="uiPreviewTitle" style="font-size:13px; color:#2e7d32; font-weight:bold; margin-bottom:8px;">Check Your Leaf Photo:</p>
-            <img id="previewImg" alt="Leaf preview">
-            <div id="previewActions" class="btn-group">
-                <button type="button" class="secondary" style="background:#2e7d32;" id="uiOkBtn" onclick="confirmPhoto()">✅ OK (Use This Photo)</button>
-                <button type="button" class="secondary danger" id="uiRetakeBtn" onclick="retakePhoto()">🔄 Retake / Remove</button>
-            </div>
-            <div id="confirmedBadge">✅ Photo Confirmed! Click Analyze below.</div>
-        </div>
-
-        <button id="analyzeBtn" class="primary" onclick="predictDisease()" disabled>Analyze Crop</button>
-
-        <div id="loadingBox">
-            <div id="uiLoadingText">⏳ Analyzing leaf image & generating guidance...</div>
-            <button type="button" class="cancel-btn" id="uiCancelBtn" onclick="cancelAnalysis()">❌ Cancel</button>
-        </div>
-
-        <div id="result"></div>
-    </div>
-
-    <div class="card">
-        <h3 id="uiHistoryTitle">📜 Recent Scan History</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th id="thCrop">Crop</th>
-                    <th id="thDisease">Estimated Disease</th>
-                    <th id="thStatus">Status</th>
-                    <th id="thTime">Time</th>
-                    <th id="thActions">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="historyBody">
-                <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
-            </tbody>
-        </table>
     </div>
 
     <script>
-        const API_BASE_URL = 'http://127.0.0.1:8000';
+        const API_BASE_URL = '';
         let selectedLanguage = 'English';
         let cameraStream = null;
-        let capturedBlob = null;
-        let lastInputSource = null; // 'camera' or 'gallery'
+        let readyImageBlob = null; // Stores compressed image blob (from gallery or camera)
+        let lastInputSource = null;
         let isPhotoConfirmed = false;
         let abortController = null;
 
@@ -225,9 +548,17 @@
                 cancel: "❌ ರದ್ದುಮಾಡಿ (Cancel)",
                 cancelledMsg: "ಪರಿಶೀಲನೆ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
                 historyTitle: "📜 ಇತ್ತೀಚಿನ ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ",
-                thCrop: "ಬೆಳೆ", thDisease: "ಅಂದಾಜು ರೋಗ", thStatus: "ಸ್ಥಿತಿ", thTime: "ಸಮಯ", thActions: "ಕ್ರಿಯೆಗಳು"
+                thCrop: "ಬೆಳೆ", thDisease: "ಅಂದಾಜು ರೋಗ", thStatus: "ಸ್ಥಿತಿ", thTime: "ಸಮయం", thActions: "ಕ್ರಿಯೆಗಳು"
             }
         };
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.className = `toast-${type}`;
+            toast.innerText = message;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3500);
+        }
 
         function selectLanguage(lang) {
             selectedLanguage = lang;
@@ -265,6 +596,31 @@
             document.getElementById('langModal').style.display = 'flex';
         }
 
+        /**
+         * Performance Optimization: Compresses large images client-side (max 1024px)
+         * before uploading to reduce bandwidth and speed up API response.
+         */
+        function compressImage(fileOrBlob, maxDim = 1024, quality = 0.82) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    let { width, height } = img;
+                    if (width > maxDim || height > maxDim) {
+                        const scale = Math.min(maxDim / width, maxDim / height);
+                        width = Math.round(width * scale);
+                        height = Math.round(height * scale);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    canvas.toBlob((blob) => resolve(blob || fileOrBlob), 'image/jpeg', quality);
+                };
+                img.onerror = () => resolve(fileOrBlob);
+                img.src = URL.createObjectURL(fileOrBlob);
+            });
+        }
+
         function showPreviewForConfirmation(imgSrc, source) {
             lastInputSource = source;
             isPhotoConfirmed = false;
@@ -284,26 +640,21 @@
         }
 
         function retakePhoto() {
-            capturedBlob = null;
+            readyImageBlob = null;
             isPhotoConfirmed = false;
             document.getElementById('image').value = '';
             document.getElementById('previewBox').style.display = 'none';
             document.getElementById('analyzeBtn').disabled = true;
             document.getElementById('result').style.display = 'none';
-            if (lastInputSource === 'camera') {
-                openCamera();
-            }
+            if (lastInputSource === 'camera') openCamera();
         }
 
-        function handleFileSelect(event) {
+        async function handleFileSelect(event) {
             const file = event.target.files[0];
-            if (file) {
-                capturedBlob = null;
-                closeCamera();
-                const reader = new FileReader();
-                reader.onload = (e) => showPreviewForConfirmation(e.target.result, 'gallery');
-                reader.readAsDataURL(file);
-            }
+            if (!file) return;
+            closeCamera();
+            readyImageBlob = await compressImage(file);
+            showPreviewForConfirmation(URL.createObjectURL(readyImageBlob), 'gallery');
         }
 
         async function openCamera() {
@@ -316,7 +667,7 @@
                 video.srcObject = cameraStream;
                 cameraBox.style.display = 'block';
             } catch (err) {
-                alert('Could not access camera. Please allow camera permission or use Gallery Upload.');
+                showToast('Camera access denied or unavailable. Please use Gallery Upload.', 'error');
             }
         }
 
@@ -327,12 +678,12 @@
             canvas.height = video.videoHeight;
             canvas.getContext('2d').drawImage(video, 0, 0);
 
-            canvas.toBlob((blob) => {
-                capturedBlob = blob;
+            canvas.toBlob(async (blob) => {
+                readyImageBlob = await compressImage(blob);
                 document.getElementById('image').value = '';
                 closeCamera();
-                showPreviewForConfirmation(URL.createObjectURL(blob), 'camera');
-            }, 'image/jpeg', 0.9);
+                showPreviewForConfirmation(URL.createObjectURL(readyImageBlob), 'camera');
+            }, 'image/jpeg', 0.85);
         }
 
         function closeCamera() {
@@ -353,7 +704,7 @@
         async function loadHistory() {
             const tbody = document.getElementById('historyBody');
             try {
-                const response = await fetch(`${API_BASE_URL}/history`);
+                const response = await fetch(`${API_BASE_URL}/history`, { cache: 'no-store' });
                 const data = await response.json();
 
                 if (data.status === 'success' && data.history.length > 0) {
@@ -364,8 +715,8 @@
                             <td class="${item.status === 'Treated' ? 'badge-treated' : 'badge-pending'}">${item.status}</td>
                             <td>${item.timestamp}</td>
                             <td>
-                                ${item.status !== 'Treated' ? `<button class="btn-small btn-treat" onclick="markTreated(${item.id})">Treated</button>` : ''}
-                                <button class="btn-small btn-del" onclick="deleteScan(${item.id})">Delete</button>
+                                ${item.status !== 'Treated' ? `<button type="button" class="btn-small btn-treat" onclick="markTreated(${item.id})">Treated</button>` : ''}
+                                <button type="button" class="btn-small btn-del" onclick="deleteScan(${item.id})">Delete</button>
                             </td>
                         </tr>
                     `).join('');
@@ -373,23 +724,34 @@
                     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No scans yet.</td></tr>';
                 }
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Failed to connect to FastAPI backend.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#c62828;">Failed to connect to FastAPI backend.</td></tr>';
             }
         }
 
         async function markTreated(id) {
-            await fetch(`${API_BASE_URL}/history/${id}`, { method: 'PUT' });
-            loadHistory();
+            try {
+                const res = await fetch(`${API_BASE_URL}/history/${id}`, { method: 'PUT' });
+                if (!res.ok) throw new Error();
+                showToast('Scan marked as Treated.', 'success');
+                await loadHistory();
+            } catch {
+                showToast('Could not update scan status.', 'error');
+            }
         }
 
         async function deleteScan(id) {
-            await fetch(`${API_BASE_URL}/history/${id}`, { method: 'DELETE' });
-            loadHistory();
+            try {
+                const res = await fetch(`${API_BASE_URL}/history/${id}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error();
+                showToast('Scan deleted.', 'info');
+                await loadHistory();
+            } catch {
+                showToast('Could not delete scan.', 'error');
+            }
         }
 
         async function predictDisease() {
             const crop = document.getElementById('crop').value;
-            const galleryFile = document.getElementById('image').files[0];
             const resultDiv = document.getElementById('result');
             const loadingBox = document.getElementById('loadingBox');
             const analyzeBtn = document.getElementById('analyzeBtn');
@@ -397,10 +759,8 @@
 
             resultDiv.classList.remove('error-box');
 
-            if ((!galleryFile && !capturedBlob) || !isPhotoConfirmed) {
-                resultDiv.style.display = 'block';
-                resultDiv.classList.add('error-box');
-                resultDiv.innerHTML = '<p><strong>Validation Error:</strong> Please select/capture a leaf image and click OK first.</p>';
+            if (!readyImageBlob || !isPhotoConfirmed) {
+                showToast('Please select or capture a leaf photo and click OK first.', 'error');
                 return;
             }
 
@@ -412,11 +772,7 @@
             const formData = new FormData();
             formData.append('crop', crop);
             formData.append('language', selectedLanguage);
-            if (capturedBlob) {
-                formData.append('image', capturedBlob, 'camera_leaf.jpg');
-            } else {
-                formData.append('image', galleryFile);
-            }
+            formData.append('image', readyImageBlob, 'leaf_compressed.jpg');
 
             abortController = new AbortController();
 
