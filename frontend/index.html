@@ -1,827 +1,696 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PLANTORA - AI Crop Health Monitor</title>
-    <style>
-        :root {
-            --primary: #2e7d32;
-            --primary-dark: #1b5e20;
-            --secondary: #0277bd;
-            --secondary-dark: #01579b;
-            --danger: #c62828;
-            --bg: #f0f7f4;
-            --card-bg: #ffffff;
-            --text: #263238;
-            --muted: #607d8b;
-            --border: #dce7e1;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PLANTORA – Intelligent Crop Health Monitoring</title>
+  <style>
+    :root {
+      --primary: #1b6b3a;
+      --primary-dark: #134e2a;
+      --primary-light: #e8f5ee;
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #52606d;
+      --border: #d9e2ec;
+      --success-bg: #e3f9e5;
+      --success-text: #1b6b3a;
+      --warn-bg: #fff6e0;
+      --warn-text: #945d00;
+      --danger-bg: #ffe3e3;
+      --danger-text: #9b1c1c;
+      --neutral-bg: #eef2f6;
+      --neutral-text: #3e4c59;
+    }
 
-        * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.55; padding-bottom: 40px; }
 
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px 14px;
-            margin: 0;
-            min-height: 100vh;
-        }
+    header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff; padding: 16px 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+    .header-inner { max-width: 920px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand h1 { font-size: 1.45rem; letter-spacing: 0.5px; }
+    .brand p { font-size: 0.85rem; opacity: 0.9; }
 
-        .container {
-            width: 100%;
-            max-width: 680px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
+    .lang-box { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); padding: 6px 12px; border-radius: 8px; }
+    .lang-box label { font-size: 0.85rem; font-weight: 600; }
+    .lang-box select { padding: 5px 8px; border-radius: 6px; border: none; font-size: 0.9rem; font-weight: 600; color: var(--primary-dark); cursor: pointer; }
 
-        .card {
-            background: var(--card-bg);
-            padding: 24px;
-            border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-            border: 1px solid var(--border);
-            position: relative;
-        }
+    .container { max-width: 920px; margin: 22px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 20px; }
+    .card { background: var(--card); border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(16, 42, 67, 0.06); border: 1px solid var(--border); }
+    .card h2 { font-size: 1.15rem; color: var(--primary-dark); margin-bottom: 14px; }
 
-        .header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 6px;
-        }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
+    select.crop-select { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 1rem; background: #fff; color: var(--text); }
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+    .input-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .input-actions { grid-template-columns: 1fr; } }
 
-        h2 {
-            color: var(--primary);
-            margin: 0;
-            font-size: 1.6rem;
-        }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border: none; border-radius: 9px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; font-size: 1.02rem; padding: 13px; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-outline { background: var(--primary-light); color: var(--primary-dark); border: 1.5px solid #b7dec6; }
+    .btn-secondary { background: #eef2f6; color: var(--text); }
 
-        h3 {
-            color: var(--primary);
-            margin: 0 0 12px 0;
-            font-size: 1.2rem;
-            text-align: center;
-        }
+    .camera-box, .preview-box { margin-top: 14px; border: 1.5px dashed #b7dec6; border-radius: 10px; padding: 12px; text-align: center; background: #fafcfb; display: none; }
+    video, .preview-box img { max-width: 100%; max-height: 280px; border-radius: 8px; object-fit: contain; }
+    .cam-controls { margin-top: 10px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
-        .subtitle {
-            color: var(--muted);
-            margin: 0 0 18px 0;
-            font-size: 0.95rem;
-        }
+    .toast { padding: 12px 14px; border-radius: 9px; font-size: 0.93rem; margin-top: 14px; display: none; font-weight: 500; }
+    .toast.error { background: var(--danger-bg); color: var(--danger-text); border: 1px solid #f8b4b4; }
+    .toast.info { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #fbd38d; }
 
-        .lang-switch-btn {
-            background: #e8f5e9;
-            color: var(--primary-dark);
-            border: 1px solid var(--primary);
-            padding: 7px 12px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
-            white-space: nowrap;
-        }
+    .loader { display: none; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; color: var(--primary-dark); font-weight: 600; }
+    .spinner { width: 22px; height: 22px; border: 3px solid #cce7d6; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-        .lang-switch-btn:hover { background: #c8e6c9; }
+    .result-card { display: none; border-left: 5px solid var(--primary); }
+    .result-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .result-title { font-size: 1.25rem; font-weight: 700; color: var(--text); }
+    .meta-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 
-        label {
-            font-weight: 600;
-            display: block;
-            margin-top: 16px;
-            margin-bottom: 6px;
-            font-size: 0.92rem;
-            color: var(--text);
-        }
+    .pill { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+    .pill-crop { background: var(--primary-light); color: var(--primary-dark); }
+    .pill-healthy { background: var(--success-bg); color: var(--success-text); }
+    .pill-disease { background: var(--warn-bg); color: var(--warn-text); }
+    .pill-inconclusive { background: var(--neutral-bg); color: var(--neutral-text); }
 
-        select, input[type="file"] {
-            width: 100%;
-            padding: 11px 12px;
-            border-radius: 8px;
-            border: 1px solid #cfd8dc;
-            font-size: 0.95rem;
-            background: #fafafa;
-            transition: border-color 0.2s;
-        }
+    .explanation-text { background: #f8faf9; padding: 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.96rem; }
+    .result-section { margin-bottom: 14px; }
+    .result-section h3 { font-size: 0.98rem; color: var(--primary-dark); margin-bottom: 6px; }
+    .result-section ul { padding-left: 20px; }
+    .result-section li { margin-bottom: 5px; font-size: 0.94rem; }
 
-        select:focus, input[type="file"]:focus {
-            outline: none;
-            border-color: var(--primary);
-            background: #fff;
-        }
+    .source-box { background: #eef6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 10px 12px; border-radius: 8px; font-size: 0.88rem; margin-bottom: 12px; }
+    .disclaimer-box { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; padding: 10px 12px; border-radius: 8px; font-size: 0.87rem; }
 
-        .btn-group {
-            display: flex;
-            gap: 10px;
-            margin-top: 10px;
-        }
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 540px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { background: #f0f5f2; color: var(--primary-dark); font-weight: 700; }
+    .action-btns { display: flex; gap: 6px; }
+    .btn-sm { padding: 5px 9px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-treat { background: #d1fae5; color: #065f46; }
+    .btn-del { background: #fee2e2; color: #991b1b; }
 
-        button.primary, button.secondary, button.cancel-btn {
-            width: 100%;
-            padding: 12px 16px;
-            border-radius: 8px;
-            border: none;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 0.95rem;
-            transition: background 0.2s, transform 0.1s;
-        }
-
-        button:active { transform: scale(0.99); }
-        button.primary { background: var(--primary); color: #fff; margin-top: 18px; }
-        button.primary:hover { background: var(--primary-dark); }
-        button.primary:disabled { background: #b0bec5; cursor: not-allowed; }
-        button.secondary { background: var(--secondary); color: #fff; }
-        button.secondary:hover { background: var(--secondary-dark); }
-        button.success { background: var(--primary); color: #fff; }
-        button.success:hover { background: var(--primary-dark); }
-        button.danger { background: var(--danger); color: #fff; }
-        button.danger:hover { background: #8e0000; }
-        button.cancel-btn { background: var(--danger); color: #fff; width: auto; padding: 8px 20px; margin-top: 12px; }
-
-        /* Inline Toast Notification */
-        #toast {
-            display: none;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-bottom: 14px;
-            text-align: center;
-        }
-        .toast-info { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
-        .toast-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
-        .toast-success { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
-
-        #cameraBox {
-            display: none;
-            margin-top: 14px;
-            text-align: center;
-            background: #fafafa;
-            padding: 12px;
-            border-radius: 10px;
-            border: 1px dashed var(--primary);
-        }
-
-        video {
-            width: 100%;
-            max-height: 280px;
-            border-radius: 8px;
-            background: #000;
-            object-fit: cover;
-        }
-
-        #previewBox {
-            display: none;
-            margin-top: 16px;
-            text-align: center;
-            background: #f9fbe7;
-            padding: 14px;
-            border-radius: 10px;
-            border: 1px solid #aed581;
-        }
-
-        #previewImg {
-            max-width: 100%;
-            max-height: 230px;
-            border-radius: 8px;
-            border: 2px solid var(--primary);
-        }
-
-        #confirmedBadge {
-            display: none;
-            color: var(--primary-dark);
-            font-weight: 600;
-            margin-top: 10px;
-            font-size: 0.9rem;
-        }
-
-        /* Loading Box + Spinner */
-        #loadingBox {
-            display: none;
-            text-align: center;
-            margin-top: 16px;
-            padding: 16px;
-            background: #e8f5e9;
-            border-radius: 10px;
-            color: var(--primary-dark);
-            font-weight: 600;
-        }
-
-        .spinner {
-            width: 28px;
-            height: 28px;
-            border: 4px solid #c8e6c9;
-            border-top: 4px solid var(--primary);
-            border-radius: 50%;
-            animation: spin 0.9s linear infinite;
-            margin: 0 auto 10px auto;
-        }
-
-        @keyframes spin { 100% { transform: rotate(360deg); } }
-
-        #result {
-            margin-top: 20px;
-            padding: 18px;
-            background: #e8f5e9;
-            border-radius: 10px;
-            display: none;
-            line-height: 1.55;
-            border: 1px solid #c8e6c9;
-        }
-
-        .error-box {
-            background: #ffebee !important;
-            color: #c62828;
-            border-color: #ef9a9a !important;
-        }
-
-        .disclaimer {
-            margin-top: 14px;
-            padding: 10px 12px;
-            background: #fff8e1;
-            border-left: 4px solid #f57c00;
-            font-size: 0.85rem;
-            color: #5d4037;
-            border-radius: 4px;
-        }
-
-        ul { margin: 6px 0 12px 20px; padding: 0; }
-        li { margin-bottom: 4px; }
-
-        /* Responsive Table Wrapper */
-        .table-wrapper {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        table {
-            width: 100%;
-            min-width: 480px;
-            border-collapse: collapse;
-            margin-top: 6px;
-            font-size: 0.88rem;
-        }
-
-        th, td {
-            border: 1px solid #e0e0e0;
-            padding: 10px 8px;
-            text-align: left;
-        }
-
-        th {
-            background-color: var(--primary);
-            color: white;
-            font-weight: 600;
-        }
-
-        tr:nth-child(even) { background-color: #fafafa; }
-
-        .btn-small {
-            padding: 5px 9px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            color: white;
-            margin-right: 4px;
-        }
-
-        .btn-treat { background: #1976d2; }
-        .btn-del { background: #d32f2f; }
-        .badge-treated { color: var(--primary); font-weight: 700; }
-        .badge-pending { color: #e65100; font-weight: 700; }
-
-        /* Language Welcome Modal */
-        #langModal {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.65);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            padding: 16px;
-        }
-
-        .modal-content {
-            background: white;
-            padding: 26px 22px;
-            border-radius: 14px;
-            width: 100%;
-            max-width: 380px;
-            text-align: center;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
-        }
-
-        .lang-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            margin-top: 16px;
-        }
-
-        .lang-btn {
-            padding: 12px;
-            font-size: 1rem;
-            font-weight: 600;
-            border: 2px solid var(--primary);
-            background: #f1f8e9;
-            color: var(--primary-dark);
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .lang-btn:hover { background: var(--primary); color: white; }
-
-        /* Mobile Responsive Adjustments */
-        @media (max-width: 600px) {
-            body { padding: 12px 10px; }
-            .card { padding: 18px 14px; }
-            h2 { font-size: 1.35rem; }
-            .btn-group { flex-direction: column; }
-            .lang-switch-btn { padding: 6px 10px; font-size: 0.8rem; }
-        }
-    </style>
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal-card { background: #fff; border-radius: 16px; max-width: 420px; width: 100%; padding: 24px; text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22); }
+    .modal-card h2 { color: var(--primary-dark); margin-bottom: 6px; }
+    .modal-card p { color: var(--muted); font-size: 0.92rem; margin-bottom: 16px; }
+    .modal-lang-list { display: flex; flex-direction: column; gap: 9px; }
+    .modal-lang-btn { padding: 11px; border-radius: 10px; border: 1.5px solid #cbe4d4; background: #f5fbf7; color: var(--primary-dark); font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .modal-lang-btn:hover { background: var(--primary); color: #fff; }
+  </style>
 </head>
 <body>
 
-    <!-- Language Selection Popup on Site Open -->
-    <div id="langModal">
-        <div class="modal-content">
-            <h2>🌿 PLANTORA</h2>
-            <p style="color:#444; margin: 8px 0 4px 0;"><strong>Select Your Language / మీ భాషను ఎంచుకోండి</strong></p>
-            <div class="lang-grid">
-                <button class="lang-btn" onclick="selectLanguage('Telugu')">తెలుగు (Telugu)</button>
-                <button class="lang-btn" onclick="selectLanguage('English')">English</button>
-                <button class="lang-btn" onclick="selectLanguage('Hindi')">हिन्दी (Hindi)</button>
-                <button class="lang-btn" onclick="selectLanguage('Tamil')">தமிழ் (Tamil)</button>
-                <button class="lang-btn" onclick="selectLanguage('Kannada')">ಕನ್ನಡ (Kannada)</button>
-            </div>
-        </div>
+  <div id="langModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>🌱 Welcome to PLANTORA</h2>
+      <p>Select your preferred language / మీ భాషను ఎంచుకోండి</p>
+      <div class="modal-lang-list">
+        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Telugu');">తెలుగు (Telugu)</button>
+        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('English');">English</button>
+        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Hindi');">हिन्दी (Hindi)</button>
+        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Tamil');">தமிழ் (Tamil)</button>
+        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Kannada');">ಕನ್ನಡ (Kannada)</button>
+      </div>
     </div>
+  </div>
 
-    <div class="container">
-        <div class="card">
-            <div class="header-row">
-                <div class="brand">
-                    <h2>🌿 PLANTORA</h2>
-                </div>
-                <button class="lang-switch-btn" onclick="openLangModal()">🌐 <span id="currentLangLabel">English</span></button>
-            </div>
-            <p id="uiSubtitle" class="subtitle">AI-Powered Crop Health Assistant</p>
-
-            <div id="toast"></div>
-
-            <label for="crop" id="uiCropLabel">Select Crop:</label>
-            <select id="crop">
-                <option value="rice" id="optRice">Rice</option>
-                <option value="tomato" id="optTomato">Tomato</option>
-                <option value="potato" id="optPotato">Potato</option>
-                <option value="chilli" id="optChilli">Chilli</option>
-            </select>
-
-            <label for="image" id="uiUploadLabel">Option 1: Upload Leaf Image (Gallery)</label>
-            <input type="file" id="image" accept=".jpg,.jpeg,.png" onchange="handleFileSelect(event)">
-
-            <label id="uiCameraLabel">Option 2: Capture Live Photo (Direct Camera)</label>
-            <div class="btn-group">
-                <button type="button" class="secondary" id="uiOpenCamBtn" onclick="openCamera()">📷 Open Camera</button>
-            </div>
-
-            <div id="cameraBox">
-                <video id="video" autoplay playsinline></video>
-                <canvas id="canvas" style="display:none;"></canvas>
-                <div class="btn-group">
-                    <button type="button" class="secondary success" id="uiCaptureBtn" onclick="capturePhoto()">📸 Capture Photo</button>
-                    <button type="button" class="secondary danger" id="uiCloseCamBtn" onclick="closeCamera()">❌ Close Camera</button>
-                </div>
-            </div>
-
-            <div id="previewBox">
-                <p id="uiPreviewTitle" style="font-size:0.9rem; color:#2e7d32; font-weight:600; margin:0 0 10px 0;">Check Your Leaf Photo:</p>
-                <img id="previewImg" alt="Leaf preview">
-                <div id="previewActions" class="btn-group">
-                    <button type="button" class="secondary success" id="uiOkBtn" onclick="confirmPhoto()">✅ OK (Use This Photo)</button>
-                    <button type="button" class="secondary danger" id="uiRetakeBtn" onclick="retakePhoto()">🔄 Retake / Remove</button>
-                </div>
-                <div id="confirmedBadge">✅ Photo Confirmed! Click Analyze below.</div>
-            </div>
-
-            <button id="analyzeBtn" class="primary" onclick="predictDisease()" disabled>Analyze Crop</button>
-
-            <div id="loadingBox">
-                <div class="spinner"></div>
-                <div id="uiLoadingText">⏳ Analyzing leaf image & generating guidance...</div>
-                <button type="button" class="cancel-btn" id="uiCancelBtn" onclick="cancelAnalysis()">❌ Cancel</button>
-            </div>
-
-            <div id="result"></div>
-        </div>
-
-        <div class="card">
-            <h3 id="uiHistoryTitle">📜 Recent Scan History</h3>
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th id="thCrop">Crop</th>
-                            <th id="thDisease">Estimated Disease</th>
-                            <th id="thStatus">Status</th>
-                            <th id="thTime">Time</th>
-                            <th id="thActions">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyBody">
-                        <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>🌿 PLANTORA</h1>
+        <p id="uiSubtitle">Intelligent Crop Health Monitoring & Smart Farming Guide</p>
+      </div>
+      <div class="lang-box">
+        <label for="languageSelect" id="uiLangLabel">Language:</label>
+        <select id="languageSelect" onchange="changeLanguage(this.value)">
+          <option value="Telugu">తెలుగు (Telugu)</option>
+          <option value="English" selected>English</option>
+          <option value="Hindi">हिन्दी (Hindi)</option>
+          <option value="Tamil">தமிழ் (Tamil)</option>
+          <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+        </select>
+      </div>
     </div>
+  </header>
 
-    <script>
-        const API_BASE_URL = '';
-        let selectedLanguage = 'English';
-        let cameraStream = null;
-        let readyImageBlob = null; // Stores compressed image blob (from gallery or camera)
-        let lastInputSource = null;
-        let isPhotoConfirmed = false;
-        let abortController = null;
+  <main class="container">
+    <section class="card">
+      <h2 id="uiScanTitle">📸 Leaf Health Screening</h2>
 
-        const UI_TEXT = {
-            English: {
-                subtitle: "AI-Powered Crop Health Assistant",
-                cropLabel: "Select Crop:",
-                rice: "Rice", tomato: "Tomato", potato: "Potato", chilli: "Chilli",
-                uploadLabel: "Option 1: Upload Leaf Image (Gallery)",
-                cameraLabel: "Option 2: Capture Live Photo (Direct Camera)",
-                openCam: "📷 Open Camera", capture: "📸 Capture Photo", closeCam: "❌ Close Camera",
-                previewTitle: "Check Your Leaf Photo:",
-                okBtn: "✅ OK (Use This Photo)", retakeBtn: "🔄 Retake / Remove",
-                confirmed: "✅ Photo Confirmed! Click Analyze below.",
-                analyze: "Analyze Crop", analyzing: "Analyzing...",
-                loading: "⏳ Analyzing leaf image & generating guidance...",
-                cancel: "❌ Cancel",
-                cancelledMsg: "Analysis cancelled by user.",
-                historyTitle: "📜 Recent Scan History",
-                thCrop: "Crop", thDisease: "Estimated Disease", thStatus: "Status", thTime: "Time", thActions: "Actions"
-            },
-            Telugu: {
-                subtitle: "AI ఆధారిత పంట ఆరోగ్య సహాయకుడు",
-                cropLabel: "పంటను ఎంచుకోండి:",
-                rice: "వరి (Rice)", tomato: "టమాటా (Tomato)", potato: "బంగాళాదుంప (Potato)", chilli: "మిరప (Chilli)",
-                uploadLabel: "ఎంపిక 1: ఆకు ఫోటో అప్‌లోడ్ చేయండి (గ్యాలరీ)",
-                cameraLabel: "ఎంపిక 2: లైవ్ ఫోటో తీయండి (కెమెరా)",
-                openCam: "📷 కెమెరా తెరవండి", capture: "📸 ఫోటో తీయండి", closeCam: "❌ కెమెరా మూసివేయండి",
-                previewTitle: "మీరు తీసిన ఆకు ఫోటోను సరిచూసుకోండి:",
-                okBtn: "✅ సరే (ఈ ఫోటో వాడండి)", retakeBtn: "🔄 మళ్ళీ తీయండి",
-                confirmed: "✅ ఫోటో నిర్ధారించబడింది! కింద 'పరీక్షించండి' నొక్కండి.",
-                analyze: "పంటను పరీక్షించండి", analyzing: "పరీక్షిస్తోంది...",
-                loading: "⏳ ఆకు ఫోటోను పరీక్షిస్తోంది, దయచేసి వేచి ఉండండి...",
-                cancel: "❌ రద్దు చేయండి (Cancel)",
-                cancelledMsg: "పరీక్ష రద్దు చేయబడింది.",
-                historyTitle: "📜 ఇటీవలి స్కాన్ చరిత్ర",
-                thCrop: "పంట", thDisease: "అంచనా వ్యాధి", thStatus: "స్థితి", thTime: "సమయం", thActions: "చర్యలు"
-            },
-            Hindi: {
-                subtitle: "AI आधारित फसल स्वास्थ्य सहायक",
-                cropLabel: "फसल चुनें:",
-                rice: "धान (Rice)", tomato: "टमाटर (Tomato)", potato: "आलू (Potato)", chilli: "मिर्च (Chilli)",
-                uploadLabel: "विकल्प 1: पत्ते की फोटो अपलोड करें (गैलरी)",
-                cameraLabel: "विकल्प 2: लाइव फोटो लें (कैमरा)",
-                openCam: "📷 कैमरा खोलें", capture: "📸 फोटो लें", closeCam: "❌ कैमरा बंद करें",
-                previewTitle: "अपनी पत्ते की फोटो जांचें:",
-                okBtn: "✅ ठीक है (यही फोटो उपयोग करें)", retakeBtn: "🔄 फिर से लें",
-                confirmed: "✅ फोटो कन्फर्म हो गई! नीचे 'जांच करें' दबाएं।",
-                analyze: "फसल की जांच करें", analyzing: "जांच हो रही है...",
-                loading: "⏳ पत्ते की फोटो की जांच हो रही है, कृपया प्रतीक्षा करें...",
-                cancel: "❌ रद्द करें (Cancel)",
-                cancelledMsg: "जांच रद्द कर दी गई।",
-                historyTitle: "📜 हाल का स्कैन इतिहास",
-                thCrop: "फसल", thDisease: "अनुमानित रोग", thStatus: "स्थिति", thTime: "समय", thActions: "कार्रवाई"
-            },
-            Tamil: {
-                subtitle: "AI பயிர் ஆரோக்கிய உதவியாளர்",
-                cropLabel: "பயிரைத் தேர்ந்தெடுக்கவும்:",
-                rice: "நெல் (Rice)", tomato: "தக்காளி (Tomato)", potato: "உருளைக்கிழங்கு (Potato)", chilli: "மிளகாய் (Chilli)",
-                uploadLabel: "விருப்பம் 1: இலை புகைப்படத்தைப் பதிவேற்றவும்",
-                cameraLabel: "விருப்பம் 2: நேரடி புகைப்படம் எடுக்கவும் (கேமரா)",
-                openCam: "📷 கேமராவைத் திற", capture: "📸 புகைப்படம் எடு", closeCam: "❌ கேமராவை மூடு",
-                previewTitle: "உங்கள் இலை புகைப்படத்தைச் சரிபார்க்கவும்:",
-                okBtn: "✅ சரி (இதைப் பயன்படுத்து)", retakeBtn: "🔄 மீண்டும் எடு",
-                confirmed: "✅ புகைப்படம் உறுதி செய்யப்பட்டது! கீழே அழுத்தவும்.",
-                analyze: "பயிரை ஆராய்க", analyzing: "ஆராய்கிறது...",
-                loading: "⏳ இலை புகைப்படம் ஆராயப்படுகிறது, காத்திருக்கவும்...",
-                cancel: "❌ ரத்து செய் (Cancel)",
-                cancelledMsg: "ஆய்வு ரத்து செய்யப்பட்டது.",
-                historyTitle: "📜 சமீபத்திய ஸ்கேன் வரலாறு",
-                thCrop: "பயிர்", thDisease: "கணிக்கப்பட்ட நோய்", thStatus: "நிலை", thTime: "நேரம்", thActions: "செயல்கள்"
-            },
-            Kannada: {
-                subtitle: "AI ಬೆಳೆ ಆರೋಗ್ಯ ಸಹಾಯಕ",
-                cropLabel: "ಬೆಳೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
-                rice: "ಭತ್ತ (Rice)", tomato: "ಟೊಮೆಟೊ (Tomato)", potato: "ಆಲೂಗಡ್ಡೆ (Potato)", chilli: "ಮೆಣಸಿನಕಾಯಿ (Chilli)",
-                uploadLabel: "ಆಯ್ಕೆ 1: ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಗ್ಯಾಲರಿ)",
-                cameraLabel: "ಆಯ್ಕೆ 2: ಲೈವ್ ಫೋಟೋ ತೆಗೆಯಿರಿ (ಕ್ಯಾಮೆರಾ)",
-                openCam: "📷 ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ", capture: "📸 ಫೋಟೋ ತೆಗೆಯಿರಿ", closeCam: "❌ ಕ್ಯಾಮೆರಾ ಮುಚ್ಚಿ",
-                previewTitle: "ನಿಮ್ಮ ಎಲೆಯ ಫೋಟೋವನ್ನು ಪರಿಶೀಲಿಸಿ:",
-                okBtn: "✅ ಸರಿ (ಈ ಫೋಟೋ ಬಳಸಿ)", retakeBtn: "🔄 ಮತ್ತೆ ತೆಗೆಯಿರಿ",
-                confirmed: "✅ ಫೋಟೋ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ಕೆಳಗೆ 'ಪರಿಶೀಲಿಸಿ' ಒತ್ತಿರಿ.",
-                analyze: "ಬೆಳೆ ಪರಿಶೀಲಿಸಿ", analyzing: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
-                loading: "⏳ ಎಲೆಯ ಫೋಟೋ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ, ದಯವಿಟ್ಟು ಕಾಯಿರಿ...",
-                cancel: "❌ ರದ್ದುಮಾಡಿ (Cancel)",
-                cancelledMsg: "ಪರಿಶೀಲನೆ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ.",
-                historyTitle: "📜 ಇತ್ತೀಚಿನ ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ",
-                thCrop: "ಬೆಳೆ", thDisease: "ಅಂದಾಜು ರೋಗ", thStatus: "ಸ್ಥಿತಿ", thTime: "ಸಮయం", thActions: "ಕ್ರಿಯೆಗಳು"
+      <div class="form-group">
+        <label for="cropSelect" id="uiCropLabel">1. Select Crop (Optional – AI also auto-detects):</label>
+        <select id="cropSelect" class="crop-select">
+          <option value="Rice">Rice (వరి / धान)</option>
+          <option value="Tomato">Tomato (టమోటా / टमाटर)</option>
+          <option value="Potato">Potato (బంగాళాదుంప / आलू)</option>
+          <option value="Chilli">Chilli (మిరప / मिर्च)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label id="uiPhotoLabel">2. Upload or Capture Leaf Photo:</label>
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg" hidden onchange="handleFileSelect(event)" />
+        <div class="input-actions">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
+            🖼️ <span id="uiUploadBtn">Upload Leaf Photo</span>
+          </button>
+          <button type="button" class="btn btn-outline" onclick="startCamera()">
+            📷 <span id="uiCameraBtn">Take Live Photo</span>
+          </button>
+        </div>
+
+        <div id="cameraBox" class="camera-box">
+          <video id="cameraVideo" autoplay playsinline></video>
+          <div class="cam-controls">
+            <button type="button" class="btn btn-primary" style="width:auto" onclick="capturePhoto()">
+              📸 <span id="uiCaptureBtn">Capture</span>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="stopCamera()">
+              ✖ <span id="uiCancelBtn">Cancel</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="previewBox" class="preview-box">
+          <img id="previewImg" alt="Selected leaf preview" />
+          <div class="cam-controls">
+            <button type="button" class="btn btn-secondary" onclick="clearImage()">
+              🔄 <span id="uiRetakeBtn">Change / Retake Photo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="analyzeBtn" class="btn btn-primary" onclick="analyzeCrop()">
+        🔍 <span id="uiAnalyzeBtn">Analyze Leaf</span>
+      </button>
+
+      <div id="loader" class="loader">
+        <div class="spinner"></div>
+        <span id="uiLoadingText">Inspecting leaf photo & checking verified ICAR guidelines...</span>
+      </div>
+
+      <div id="toastBox" class="toast"></div>
+    </section>
+
+    <section id="resultCard" class="card result-card">
+      <div class="result-header">
+        <div id="resTitle" class="result-title"></div>
+        <span id="resStatusBadge" class="pill"></span>
+      </div>
+
+      <div class="meta-row">
+        <span id="resCropBadge" class="pill pill-crop"></span>
+      </div>
+
+      <p id="resExplanation" class="explanation-text"></p>
+
+      <div id="resSymptomsWrap" class="result-section">
+        <h3 id="uiSymptomsTitle">🔎 Visual Symptoms Observed:</h3>
+        <ul id="resSymptomsList"></ul>
+      </div>
+
+      <div id="resPrecautionsWrap" class="result-section">
+        <h3 id="uiPrecautionsTitle">🛡️ Precautions:</h3>
+        <ul id="resPrecautionsList"></ul>
+      </div>
+
+      <div id="resSolutionsWrap" class="result-section">
+        <h3 id="uiSolutionsTitle">✅ Safe Recommended Actions:</h3>
+        <ul id="resSolutionsList"></ul>
+      </div>
+
+      <div id="resSourceBox" class="source-box"></div>
+      <div id="resDisclaimerBox" class="disclaimer-box"></div>
+    </section>
+
+    <section class="card">
+      <h2 id="uiHistoryTitle">📋 Recent Scan History</h2>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th id="thCrop">Crop</th>
+              <th id="thResult">Screening Result</th>
+              <th id="thStatus">Status</th>
+              <th id="thDate">Date & Time</th>
+              <th id="thActions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const UI_TEXT = {
+      English: {
+        subtitle: "Intelligent Crop Health Monitoring & Smart Farming Guide",
+        langLabel: "Language:",
+        scanTitle: "📸 Leaf Health Screening",
+        cropLabel: "1. Select Crop (Optional – AI also auto-detects):",
+        photoLabel: "2. Upload or Capture Leaf Photo:",
+        uploadBtn: "Upload Leaf Photo",
+        cameraBtn: "Take Live Photo",
+        captureBtn: "Capture",
+        cancelBtn: "Cancel",
+        retakeBtn: "Change / Retake Photo",
+        analyzeBtn: "Analyze Leaf",
+        loadingText: "Inspecting leaf photo & checking verified ICAR guidelines...",
+        noPhotoErr: "Please upload or capture a clear leaf photo first.",
+        symptomsTitle: "🔎 Visual Symptoms Observed:",
+        precautionsTitle: "🛡️ Precautions:",
+        solutionsTitle: "✅ Safe Recommended Actions:",
+        sourcePrefix: "📖 Verified Reference Source:",
+        historyTitle: "📋 Recent Scan History",
+        thCrop: "Crop",
+        thResult: "Screening Result",
+        thStatus: "Status",
+        thDate: "Date & Time",
+        thActions: "Actions",
+        markTreated: "Mark Treated",
+        treated: "Treated",
+        pending: "Pending",
+        deleteBtn: "Delete",
+        noHistory: "No scans recorded yet."
+      },
+      Telugu: {
+        subtitle: "తెలివైన పంట ఆరోగ్య పర్యవేక్షణ & వ్యవసాయ మార్గదర్శి",
+        langLabel: "భాష:",
+        scanTitle: "📸 ఆకు ఆరోగ్య పరీక్ష",
+        cropLabel: "1. పంటను ఎంచుకోండి (AI స్వయంగా కూడా గుర్తిస్తుంది):",
+        photoLabel: "2. ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా తీయండి:",
+        uploadBtn: "ఫోటో అప్‌లోడ్ చేయండి",
+        cameraBtn: "కెమెరాతో ఫోటో తీయండి",
+        captureBtn: "ఫోటో తీయి",
+        cancelBtn: "రద్దు",
+        retakeBtn: "వేరే ఫోటో మార్చండి",
+        analyzeBtn: "ఆకును పరీక్షించండి",
+        loadingText: "ఆకు ఫోటోను పరిశీలిస్తూ ICAR మార్గదర్శకాలను తనిఖీ చేస్తున్నాము...",
+        noPhotoErr: "దయచేసి ముందుగా ఒక స్పష్టమైన ఆకు ఫోటోను అప్‌లోడ్ చేయండి లేదా తీయండి.",
+        symptomsTitle: "🔎 కనిపించిన లక్షణాలు:",
+        precautionsTitle: "🛡️ తీసుకోవలసిన జాగ్రత్తలు:",
+        solutionsTitle: "✅ సురక్షిత నివారణ చర్యలు:",
+        sourcePrefix: "📖 ధృవీకరించబడిన ఆధారం (Source):",
+        historyTitle: "📋 ఇటీవలి స్కాన్ హిస్టరీ",
+        thCrop: "పంట",
+        thResult: "పరీక్ష ఫలితం",
+        thStatus: "స్థితి",
+        thDate: "తేదీ & సమయం",
+        thActions: "చర్యలు",
+        markTreated: "చికిత్స పూర్తయింది",
+        treated: "పూర్తయింది",
+        pending: "పెండింగ్",
+        deleteBtn: "తొలగించు",
+        noHistory: "ఇంకా ఎటువంటి స్కాన్‌లు నమోదు కాలేదు."
+      },
+      Hindi: {
+        subtitle: "स्मार्ट फसल स्वास्थ्य निगरानी और कृषि मार्गदर्शिका",
+        langLabel: "भाषा:",
+        scanTitle: "📸 पत्ते की स्वास्थ्य जांच",
+        cropLabel: "1. फसल चुनें (AI अपने आप भी पहचान लेता है):",
+        photoLabel: "2. पत्ते की फोटो अपलोड करें या खींचें:",
+        uploadBtn: "फोटो अपलोड करें",
+        cameraBtn: "कैमरे से फोटो लें",
+        captureBtn: "फोटो खींचें",
+        cancelBtn: "रद्द करें",
+        retakeBtn: "फोटो बदलें",
+        analyzeBtn: "पत्ते की जांच करें",
+        loadingText: "पत्ते की फोटो और ICAR दिशानिर्देशों की जांच हो रही है...",
+        noPhotoErr: "कृपया पहले एक साफ पत्ते की फोटो अपलोड करें या खींचें।",
+        symptomsTitle: "🔎 देखे गए लक्षण:",
+        precautionsTitle: "🛡️ सावधानियां:",
+        solutionsTitle: "✅ सुरक्षित सुझाव:",
+        sourcePrefix: "📖 प्रमाणित संदर्भ स्रोत:",
+        historyTitle: "📋 हालिया स्कैन इतिहास",
+        thCrop: "फसल",
+        thResult: "जांच परिणाम",
+        thStatus: "स्थिति",
+        thDate: "दिनांक और समय",
+        thActions: "कार्रवाई",
+        markTreated: "उपचार हो गया",
+        treated: "पूर्ण",
+        pending: "बाकी",
+        deleteBtn: "हटाएं",
+        noHistory: "अभी तक कोई स्कैन दर्ज नहीं है।"
+      },
+      Tamil: {
+        subtitle: "புத்திசாலித்தனமான பயிர் ஆரோக்கிய கண்காணிப்பு வழிகாட்டி",
+        langLabel: "மொழி:",
+        scanTitle: "📸 இலை ஆரோக்கிய பரிசோதனை",
+        cropLabel: "1. பயிரைத் தேர்ந்தெடுக்கவும் (AI தானாகவும் கண்டறியும்):",
+        photoLabel: "2. இலை புகைப்படத்தைப் பதிவேற்றவும் அல்லது எடுக்கவும்:",
+        uploadBtn: "புகைப்படம் பதிவேற்று",
+        cameraBtn: "நேரடி புகைப்படம் எடு",
+        captureBtn: "படம் எடு",
+        cancelBtn: "ரத்து",
+        retakeBtn: "புகைப்படத்தை மாற்று",
+        analyzeBtn: "இலையை ஆய்வு செய்",
+        loadingText: "இலை புகைப்படம் மற்றும் ICAR வழிகாட்டுதல்கள் சரிபார்க்கப்படுகின்றன...",
+        noPhotoErr: "முதலில் தெளிவான இலை புகைப்படத்தைப் பதிவேற்றவும் அல்லது எடுக்கவும்.",
+        symptomsTitle: "🔎 காணப்பட்ட அறிகுறிகள்:",
+        precautionsTitle: "🛡️ முன்னெச்சரிக்கைகள்:",
+        solutionsTitle: "✅ பாதுகாப்பான நடவடிக்கைகள்:",
+        sourcePrefix: "📖 அங்கீகரிக்கப்பட்ட ஆதாரம்:",
+        historyTitle: "📋 சமீபத்திய ஸ்கேன் வரலாறு",
+        thCrop: "பயிர்",
+        thResult: "ஆய்வு முடிவு",
+        thStatus: "நிலை",
+        thDate: "தேதி & நேரம்",
+        thActions: "செயல்கள்",
+        markTreated: "சிகிச்சை முடிந்தது",
+        treated: "முடிந்தது",
+        pending: "நிலுவையில்",
+        deleteBtn: "நீக்கு",
+        noHistory: "இதுவரை ஸ்கேன் பதிவுகள் இல்லை."
+      },
+      Kannada: {
+        subtitle: "ಬುದ್ಧಿವಂತ ಬೆಳೆ ಆರೋಗ್ಯ ಮೇಲ್ವಿಚಾರಣೆ ಮತ್ತು ಕೃಷಿ ಮಾರ್ಗದರ್ಶಿ",
+        langLabel: "ಭಾಷೆ:",
+        scanTitle: "📸 ಎಲೆ ಆರೋಗ್ಯ ತಪಾಸಣೆ",
+        cropLabel: "1. ಬೆಳೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ (AI ಸ್ವಯಂಚಾಲಿತವಾಗಿಯೂ ಗುರುತಿಸುತ್ತದೆ):",
+        photoLabel: "2. ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ತೆಗೆಯಿರಿ:",
+        uploadBtn: "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+        cameraBtn: "ಲೈವ್ ಫೋಟೋ ತೆಗೆಯಿರಿ",
+        captureBtn: "ಫೋಟೋ ತೆಗೆಯಿರಿ",
+        cancelBtn: "ರದ್ದುಮಾಡಿ",
+        retakeBtn: "ಫೋಟೋ ಬದಲಾಯಿಸಿ",
+        analyzeBtn: "ಎಲೆಯನ್ನು ಪರಿಶೀಲಿಸಿ",
+        loadingText: "ಎಲೆಯ ಫೋಟೋ ಮತ್ತು ICAR ಮಾರ್ಗಸೂಚಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+        noPhotoErr: "ದಯವಿಟ್ಟು ಮೊದಲು ಸ್ಪಷ್ಟವಾದ ಎಲೆಯ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ತೆಗೆಯಿರಿ.",
+        symptomsTitle: "🔎 ಕಂಡುಬಂದ ಲಕ್ಷಣಗಳು:",
+        precautionsTitle: "🛡️ ಮುನ್ನೆಚ್ಚರಿಕೆಗಳು:",
+        solutionsTitle: "✅ ಸುರಕ್ಷಿತ ಕ್ರಮಗಳು:",
+        sourcePrefix: "📖 ದೃಢೀಕೃತ ಆಧಾರ:",
+        historyTitle: "📋 ಇತ್ತೀಚಿನ ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ",
+        thCrop: "ಬೆಳೆ",
+        thResult: "ತಪಾಸಣೆ ಫಲಿತಾಂಶ",
+        thStatus: "ಸ್ಥಿತಿ",
+        thDate: "ದಿನಾಂಕ ಮತ್ತು ಸಮಯ",
+        thActions: "ಕ್ರಿಯೆಗಳು",
+        markTreated: "ಚಿಕಿತ್ಸೆ ಪೂರ್ಣಗೊಂಡಿದೆ",
+        treated: "ಪೂರ್ಣಗೊಂಡಿದೆ",
+        pending: "ಬಾಕಿ ಇದೆ",
+        deleteBtn: "ಅಳಿಸಿ",
+        noHistory: "ಇನ್ನೂ ಯಾವುದೇ ಸ್ಕ್ಯಾನ್ ದಾಖಲಾಗಿಲ್ಲ."
+      }
+    };
+
+    let currentLanguage = sessionStorage.getItem("plantora_lang") || "English";
+    let compressedImageBlob = null;
+    let currentRequestId = "";
+    let cameraStream = null;
+    let activeAbortController = null;
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function generateRequestId() {
+      return "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function changeLanguage(lang) {
+      currentLanguage = UI_TEXT[lang] ? lang : "English";
+      sessionStorage.setItem("plantora_lang", currentLanguage);
+      document.getElementById("languageSelect").value = currentLanguage;
+
+      const t = UI_TEXT[currentLanguage];
+      document.getElementById("uiSubtitle").textContent = t.subtitle;
+      document.getElementById("uiLangLabel").textContent = t.langLabel;
+      document.getElementById("uiScanTitle").textContent = t.scanTitle;
+      document.getElementById("uiCropLabel").textContent = t.cropLabel;
+      document.getElementById("uiPhotoLabel").textContent = t.photoLabel;
+      document.getElementById("uiUploadBtn").textContent = t.uploadBtn;
+      document.getElementById("uiCameraBtn").textContent = t.cameraBtn;
+      document.getElementById("uiCaptureBtn").textContent = t.captureBtn;
+      document.getElementById("uiCancelBtn").textContent = t.cancelBtn;
+      document.getElementById("uiRetakeBtn").textContent = t.retakeBtn;
+      document.getElementById("uiAnalyzeBtn").textContent = t.analyzeBtn;
+      document.getElementById("uiLoadingText").textContent = t.loadingText;
+      document.getElementById("uiSymptomsTitle").textContent = t.symptomsTitle;
+      document.getElementById("uiPrecautionsTitle").textContent = t.precautionsTitle;
+      document.getElementById("uiSolutionsTitle").textContent = t.solutionsTitle;
+      document.getElementById("uiHistoryTitle").textContent = t.historyTitle;
+      document.getElementById("thCrop").textContent = t.thCrop;
+      document.getElementById("thResult").textContent = t.thResult;
+      document.getElementById("thStatus").textContent = t.thStatus;
+      document.getElementById("thDate").textContent = t.thDate;
+      document.getElementById("thActions").textContent = t.thActions;
+
+      loadHistory();
+    }
+
+    function showToast(msg, type = "error") {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.className = "toast " + type;
+      box.style.display = "block";
+    }
+
+    function hideToast() {
+      document.getElementById("toastBox").style.display = "none";
+    }
+
+    function compressImageToBlob(sourceElementOrFile) {
+      return new Promise((resolve, reject) => {
+        const processImg = (img) => {
+          const maxDim = 1024;
+          let width = img.width || img.videoWidth;
+          let height = img.height || img.videoHeight;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
             }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Compression failed"))), "image/jpeg", 0.84);
         };
 
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            toast.className = `toast-${type}`;
-            toast.innerText = message;
-            toast.style.display = 'block';
-            setTimeout(() => { toast.style.display = 'none'; }, 3500);
+        if (sourceElementOrFile instanceof HTMLVideoElement) {
+          processImg(sourceElementOrFile);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => processImg(img);
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(sourceElementOrFile);
+        }
+      });
+    }
+
+    async function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      hideToast();
+      stopCamera();
+      try {
+        compressedImageBlob = await compressImageToBlob(file);
+        currentRequestId = generateRequestId();
+        document.getElementById("previewImg").src = URL.createObjectURL(compressedImageBlob);
+        document.getElementById("previewBox").style.display = "block";
+      } catch (err) {
+        showToast("Could not read selected image. Please try another JPG/PNG photo.");
+      }
+    }
+
+    async function startCamera() {
+      hideToast();
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        const video = document.getElementById("cameraVideo");
+        video.srcObject = cameraStream;
+        document.getElementById("cameraBox").style.display = "block";
+        document.getElementById("previewBox").style.display = "none";
+      } catch (err) {
+        showToast("Camera permission denied or unavailable. Please use 'Upload Leaf Photo'.");
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+        cameraStream = null;
+      }
+      document.getElementById("cameraBox").style.display = "none";
+    }
+
+    async function capturePhoto() {
+      const video = document.getElementById("cameraVideo");
+      if (!video.videoWidth) return;
+      compressedImageBlob = await compressImageToBlob(video);
+      currentRequestId = generateRequestId();
+      document.getElementById("previewImg").src = URL.createObjectURL(compressedImageBlob);
+      stopCamera();
+      document.getElementById("previewBox").style.display = "block";
+    }
+
+    function clearImage() {
+      compressedImageBlob = null;
+      currentRequestId = "";
+      document.getElementById("fileInput").value = "";
+      document.getElementById("previewBox").style.display = "none";
+      hideToast();
+    }
+
+    async function analyzeCrop() {
+      hideToast();
+      const t = UI_TEXT[currentLanguage];
+      if (!compressedImageBlob) {
+        showToast(t.noPhotoErr);
+        return;
+      }
+
+      if (activeAbortController) activeAbortController.abort();
+      activeAbortController = new AbortController();
+
+      const btn = document.getElementById("analyzeBtn");
+      const loader = document.getElementById("loader");
+      btn.disabled = true;
+      loader.style.display = "flex";
+
+      const formData = new FormData();
+      formData.append("crop", document.getElementById("cropSelect").value);
+      formData.append("language", currentLanguage);
+      formData.append("request_id", currentRequestId);
+      formData.append("image", compressedImageBlob, "leaf_capture.jpg");
+
+      try {
+        const res = await fetch("/predict", { method: "POST", body: formData, signal: activeAbortController.signal });
+        const data = await res.json();
+
+        if (!res.ok || data.status === "error") {
+          showToast(data.error || "Unable to analyze image right now.", data.offline_guide_available ? "info" : "error");
+          return;
         }
 
-        function selectLanguage(lang) {
-            selectedLanguage = lang;
-            document.getElementById('langModal').style.display = 'none';
-            document.getElementById('currentLangLabel').innerText = lang;
-            const t = UI_TEXT[lang] || UI_TEXT.English;
-
-            document.getElementById('uiSubtitle').innerText = t.subtitle;
-            document.getElementById('uiCropLabel').innerText = t.cropLabel;
-            document.getElementById('optRice').innerText = t.rice;
-            document.getElementById('optTomato').innerText = t.tomato;
-            document.getElementById('optPotato').innerText = t.potato;
-            document.getElementById('optChilli').innerText = t.chilli;
-            document.getElementById('uiUploadLabel').innerText = t.uploadLabel;
-            document.getElementById('uiCameraLabel').innerText = t.cameraLabel;
-            document.getElementById('uiOpenCamBtn').innerText = t.openCam;
-            document.getElementById('uiCaptureBtn').innerText = t.capture;
-            document.getElementById('uiCloseCamBtn').innerText = t.closeCam;
-            document.getElementById('uiPreviewTitle').innerText = t.previewTitle;
-            document.getElementById('uiOkBtn').innerText = t.okBtn;
-            document.getElementById('uiRetakeBtn').innerText = t.retakeBtn;
-            document.getElementById('confirmedBadge').innerText = t.confirmed;
-            document.getElementById('analyzeBtn').innerText = t.analyze;
-            document.getElementById('uiLoadingText').innerText = t.loading;
-            document.getElementById('uiCancelBtn').innerText = t.cancel;
-            document.getElementById('uiHistoryTitle').innerText = t.historyTitle;
-            document.getElementById('thCrop').innerText = t.thCrop;
-            document.getElementById('thDisease').innerText = t.thDisease;
-            document.getElementById('thStatus').innerText = t.thStatus;
-            document.getElementById('thTime').innerText = t.thTime;
-            document.getElementById('thActions').innerText = t.thActions;
+        renderResultCard(data);
+        loadHistory();
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          showToast("Network connection interrupted. Your photo is preserved—please try again.", "info");
         }
+      } finally {
+        btn.disabled = false;
+        loader.style.display = "none";
+      }
+    }
 
-        function openLangModal() {
-            document.getElementById('langModal').style.display = 'flex';
+    function renderResultCard(data) {
+      const t = UI_TEXT[currentLanguage];
+      const card = document.getElementById("resultCard");
+
+      document.getElementById("resTitle").textContent = data.prediction || data.status_label || "Result";
+      document.getElementById("resCropBadge").textContent = "🌱 Crop: " + (data.crop_identified || data.crop);
+
+      const badge = document.getElementById("resStatusBadge");
+      badge.textContent = data.status_label || data.health_status;
+      badge.className = "pill";
+      if (data.health_status === "Healthy") badge.classList.add("pill-healthy");
+      else if (data.health_status === "Possible Disease") badge.classList.add("pill-disease");
+      else badge.classList.add("pill-inconclusive");
+
+      document.getElementById("resExplanation").textContent = data.explanation || "";
+
+      renderBulletList("resSymptomsWrap", "resSymptomsList", data.symptoms);
+      renderBulletList("resPrecautionsWrap", "resPrecautionsList", data.precautions);
+      renderBulletList("resSolutionsWrap", "resSolutionsList", data.solutions);
+
+      const sourceBox = document.getElementById("resSourceBox");
+      if (Array.isArray(data.sources) && data.sources.length > 0) {
+        sourceBox.style.display = "block";
+        sourceBox.innerHTML = "<strong>" + escapeHtml(t.sourcePrefix) + "</strong> " + escapeHtml(data.sources.join(" | "));
+      } else {
+        sourceBox.style.display = "none";
+      }
+
+      const discBox = document.getElementById("resDisclaimerBox");
+      if (data.disclaimer) {
+        discBox.style.display = "block";
+        discBox.textContent = "⚠️ " + data.disclaimer;
+      } else {
+        discBox.style.display = "none";
+      }
+
+      card.style.display = "block";
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderBulletList(wrapId, listId, items) {
+      const wrap = document.getElementById(wrapId);
+      const list = document.getElementById(listId);
+      list.innerHTML = "";
+      if (Array.isArray(items) && items.length > 0) {
+        items.forEach((item) => {
+          const li = document.createElement("li");
+          li.textContent = item;
+          list.appendChild(li);
+        });
+        wrap.style.display = "block";
+      } else {
+        wrap.style.display = "none";
+      }
+    }
+
+    async function loadHistory() {
+      const t = UI_TEXT[currentLanguage];
+      const tbody = document.getElementById("historyBody");
+      try {
+        const res = await fetch("/history");
+        const data = await res.json();
+        const rows = data.history || [];
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#52606d;">' + escapeHtml(t.noHistory) + '</td></tr>';
+          return;
         }
+        tbody.innerHTML = rows.map((row) => {
+          const isTreated = row.status === "Treated";
+          const statusText = isTreated ? t.treated : t.pending;
+          const statusClass = isTreated ? "pill-healthy" : "pill-disease";
+          const treatBtn = !isTreated ? '<button type="button" class="btn-sm btn-treat" onclick="markScanTreated(' + row.id + ')">✔ ' + escapeHtml(t.markTreated) + '</button>' : '';
+          return '<tr><td><strong>' + escapeHtml(row.crop) + '</strong></td><td>' + escapeHtml(row.disease) +
+            '</td><td><span class="pill ' + statusClass + '">' + escapeHtml(statusText) + '</span></td><td>' +
+            escapeHtml(row.timestamp) + '</td><td><div class="action-btns">' + treatBtn +
+            '<button type="button" class="btn-sm btn-del" onclick="deleteScan(' + row.id + ')">🗑 ' + escapeHtml(t.deleteBtn) +
+            '</button></div></td></tr>';
+        }).join("");
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5">Unable to load history.</td></tr>';
+      }
+    }
 
-        /**
-         * Performance Optimization: Compresses large images client-side (max 1024px)
-         * before uploading to reduce bandwidth and speed up API response.
-         */
-        function compressImage(fileOrBlob, maxDim = 1024, quality = 0.82) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    let { width, height } = img;
-                    if (width > maxDim || height > maxDim) {
-                        const scale = Math.min(maxDim / width, maxDim / height);
-                        width = Math.round(width * scale);
-                        height = Math.round(height * scale);
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = width;
-                    canvas.height = height;
-                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                    canvas.toBlob((blob) => resolve(blob || fileOrBlob), 'image/jpeg', quality);
-                };
-                img.onerror = () => resolve(fileOrBlob);
-                img.src = URL.createObjectURL(fileOrBlob);
-            });
-        }
+    async function markScanTreated(id) {
+      await fetch("/history/" + id, { method: "PUT" });
+      loadHistory();
+    }
 
-        function showPreviewForConfirmation(imgSrc, source) {
-            lastInputSource = source;
-            isPhotoConfirmed = false;
-            document.getElementById('previewImg').src = imgSrc;
-            document.getElementById('previewBox').style.display = 'block';
-            document.getElementById('previewActions').style.display = 'flex';
-            document.getElementById('confirmedBadge').style.display = 'none';
-            document.getElementById('analyzeBtn').disabled = true;
-            document.getElementById('result').style.display = 'none';
-        }
+    async function deleteScan(id) {
+      await fetch("/history/" + id, { method: "DELETE" });
+      loadHistory();
+    }
 
-        function confirmPhoto() {
-            isPhotoConfirmed = true;
-            document.getElementById('previewActions').style.display = 'none';
-            document.getElementById('confirmedBadge').style.display = 'block';
-            document.getElementById('analyzeBtn').disabled = false;
-        }
-
-        function retakePhoto() {
-            readyImageBlob = null;
-            isPhotoConfirmed = false;
-            document.getElementById('image').value = '';
-            document.getElementById('previewBox').style.display = 'none';
-            document.getElementById('analyzeBtn').disabled = true;
-            document.getElementById('result').style.display = 'none';
-            if (lastInputSource === 'camera') openCamera();
-        }
-
-        async function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            closeCamera();
-            readyImageBlob = await compressImage(file);
-            showPreviewForConfirmation(URL.createObjectURL(readyImageBlob), 'gallery');
-        }
-
-        async function openCamera() {
-            const cameraBox = document.getElementById('cameraBox');
-            const video = document.getElementById('video');
-            try {
-                cameraStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: 'environment' }
-                });
-                video.srcObject = cameraStream;
-                cameraBox.style.display = 'block';
-            } catch (err) {
-                showToast('Camera access denied or unavailable. Please use Gallery Upload.', 'error');
-            }
-        }
-
-        function capturePhoto() {
-            const video = document.getElementById('video');
-            const canvas = document.getElementById('canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            canvas.getContext('2d').drawImage(video, 0, 0);
-
-            canvas.toBlob(async (blob) => {
-                readyImageBlob = await compressImage(blob);
-                document.getElementById('image').value = '';
-                closeCamera();
-                showPreviewForConfirmation(URL.createObjectURL(readyImageBlob), 'camera');
-            }, 'image/jpeg', 0.85);
-        }
-
-        function closeCamera() {
-            if (cameraStream) {
-                cameraStream.getTracks().forEach(track => track.stop());
-                cameraStream = null;
-            }
-            document.getElementById('cameraBox').style.display = 'none';
-        }
-
-        function cancelAnalysis() {
-            if (abortController) {
-                abortController.abort();
-                abortController = null;
-            }
-        }
-
-        async function loadHistory() {
-            const tbody = document.getElementById('historyBody');
-            try {
-                const response = await fetch(`${API_BASE_URL}/history`, { cache: 'no-store' });
-                const data = await response.json();
-
-                if (data.status === 'success' && data.history.length > 0) {
-                    tbody.innerHTML = data.history.map(item => `
-                        <tr>
-                            <td>${item.crop}</td>
-                            <td>${item.disease}</td>
-                            <td class="${item.status === 'Treated' ? 'badge-treated' : 'badge-pending'}">${item.status}</td>
-                            <td>${item.timestamp}</td>
-                            <td>
-                                ${item.status !== 'Treated' ? `<button type="button" class="btn-small btn-treat" onclick="markTreated(${item.id})">Treated</button>` : ''}
-                                <button type="button" class="btn-small btn-del" onclick="deleteScan(${item.id})">Delete</button>
-                            </td>
-                        </tr>
-                    `).join('');
-                } else {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No scans yet.</td></tr>';
-                }
-            } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#c62828;">Failed to connect to FastAPI backend.</td></tr>';
-            }
-        }
-
-        async function markTreated(id) {
-            try {
-                const res = await fetch(`${API_BASE_URL}/history/${id}`, { method: 'PUT' });
-                if (!res.ok) throw new Error();
-                showToast('Scan marked as Treated.', 'success');
-                await loadHistory();
-            } catch {
-                showToast('Could not update scan status.', 'error');
-            }
-        }
-
-        async function deleteScan(id) {
-            try {
-                const res = await fetch(`${API_BASE_URL}/history/${id}`, { method: 'DELETE' });
-                if (!res.ok) throw new Error();
-                showToast('Scan deleted.', 'info');
-                await loadHistory();
-            } catch {
-                showToast('Could not delete scan.', 'error');
-            }
-        }
-
-        async function predictDisease() {
-            const crop = document.getElementById('crop').value;
-            const resultDiv = document.getElementById('result');
-            const loadingBox = document.getElementById('loadingBox');
-            const analyzeBtn = document.getElementById('analyzeBtn');
-            const t = UI_TEXT[selectedLanguage] || UI_TEXT.English;
-
-            resultDiv.classList.remove('error-box');
-
-            if (!readyImageBlob || !isPhotoConfirmed) {
-                showToast('Please select or capture a leaf photo and click OK first.', 'error');
-                return;
-            }
-
-            analyzeBtn.disabled = true;
-            analyzeBtn.innerText = t.analyzing;
-            loadingBox.style.display = 'block';
-            resultDiv.style.display = 'none';
-
-            const formData = new FormData();
-            formData.append('crop', crop);
-            formData.append('language', selectedLanguage);
-            formData.append('image', readyImageBlob, 'leaf_compressed.jpg');
-
-            abortController = new AbortController();
-
-            try {
-                const response = await fetch(`${API_BASE_URL}/predict`, {
-                    method: 'POST',
-                    body: formData,
-                    signal: abortController.signal
-                });
-                const data = await response.json();
-
-                resultDiv.style.display = 'block';
-                if (response.ok && data.status === 'success') {
-                    const precautionsList = (data.precautions || []).map(p => `<li>${p}</li>`).join('');
-                    const solutionsList = (data.solutions || []).map(s => `<li>${s}</li>`).join('');
-
-                    resultDiv.innerHTML = `
-                        <h3>🌱 ${data.prediction}</h3>
-                        <p><strong>Crop:</strong> ${data.crop} | <strong>Language:</strong> ${data.language}</p>
-                        <p><strong>Estimated Possibility:</strong> ${data.confidence}</p>
-                        <p>${data.explanation}</p>
-                        <p><strong>🛡️ Precautions:</strong></p>
-                        <ul>${precautionsList}</ul>
-                        <p><strong>✅ Safe Recommended Actions:</strong></p>
-                        <ul>${solutionsList}</ul>
-                        <div class="disclaimer"><strong>⚠️ Disclaimer:</strong> ${data.disclaimer}</div>
-                    `;
-                    loadHistory();
-                } else {
-                    resultDiv.classList.add('error-box');
-                    resultDiv.innerHTML = `<p><strong>Error:</strong> ${data.error || data.detail || 'Unable to process request.'}</p>`;
-                }
-            } catch (err) {
-                resultDiv.style.display = 'block';
-                resultDiv.classList.add('error-box');
-                if (err.name === 'AbortError') {
-                    resultDiv.innerHTML = `<p><strong>Cancelled:</strong> ${t.cancelledMsg}</p>`;
-                } else {
-                    resultDiv.innerHTML = '<p><strong>Connection Error:</strong> Could not reach the FastAPI backend. Please ensure Uvicorn is running on port 8000.</p>';
-                }
-            } finally {
-                abortController = null;
-                analyzeBtn.disabled = false;
-                analyzeBtn.innerText = t.analyze;
-                loadingBox.style.display = 'none';
-            }
-        }
-
-        window.onload = loadHistory;
-    </script>
+    if (sessionStorage.getItem("plantora_lang")) {
+      document.getElementById("langModal").style.display = "none";
+    }
+    changeLanguage(currentLanguage);
+  </script>
 </body>
 </html>

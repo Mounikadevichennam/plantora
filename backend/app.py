@@ -1,31 +1,17 @@
 import os
 import io
-import json
+import time
+import hashlib
 import sqlite3
 from datetime import datetime
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from backend.rag import retrieve_guideline
+from backend.rag import retrieve_guideline, VERIFIED_DOCUMENTS
+from backend.ai_gateway import generate_resilient_json, get_ai_service_status
 
-# Load API key securely from .env
-load_dotenv()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
-# Prioritized fast models to prevent long 503 waiting queues
-MODEL_FALLBACK_LIST = list(dict.fromkeys([
-    "gemini-3.5-flash-lite",
-    "gemini-3.7-flash",
-    os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
-]))
-
-client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
-
-app = FastAPI(title="PLANTORA API", version="3.1")
+app = FastAPI(title="PLANTORA API", version="4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,10 +27,12 @@ FRONTEND_PATH = os.path.join(BASE_DIR, "..", "frontend", "index.html")
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB limit
 SUPPORTED_CROPS = {"rice", "tomato", "potato", "chilli"}
 
-# In-memory cache for verified ICAR/SAU explanations (makes repeat scans instant)
+# Caches to speed up repeat queries and prevent duplicate requests during retries
 GUIDANCE_CACHE: dict[tuple, dict] = {}
+RECENT_REQUEST_CACHE: dict[str, tuple[float, dict]] = {}
+REQUEST_DEDUP_TTL_SECONDS = 45
 
-# Localized messages in 5 languages
+# Localized messages in all 5 supported languages
 ERROR_MESSAGES = {
     "invalid_leaf": {
         "English": "Invalid image! Please upload or capture a clear plant leaf photo.",
@@ -67,12 +55,60 @@ ERROR_MESSAGES = {
         "Tamil": "தவறான கோப்பு வகை! தயவுசெய்து JPG அல்லது PNG புகைப்படத்தை மட்டும் பதிவேற்றவும்.",
         "Kannada": "ತಪ್ಪಾದ ಫೈಲ್ ಪ್ರಕಾರ! ದಯವಿಟ್ಟು JPG ಅಥವಾ PNG ಫೋಟೋವನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.",
     },
-    "server_busy": {
-        "English": "AI server is temporarily busy right now. Please wait 20–30 seconds and try again.",
-        "Telugu": "AI సర్వర్ ప్రస్తుతం కొంచెం బిజీగా ఉంది. దయచేసి 20–30 సెకన్లు ఆగి మళ్ళీ ప్రయత్నించండి.",
-        "Hindi": "AI सर्वर अभी थोड़ा व्यस्त है। कृपया 20–30 सेकंड प्रतीक्षा करें और फिर से प्रयास करें।",
-        "Tamil": "AI சர்வர் இப்போது சற்று பிஸியாக உள்ளது. தயவுசெய்து 20–30 வினாடிகள் கழித்து மீண்டும் முயற்சிக்கவும்.",
-        "Kannada": "AI ಸರ್ವರ್ ಇದೀಗ ಸ್ವಲ್ಪ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ದಯವಿಟ್ಟು 20–30 ಸೆಕೆಂಡುಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "all_ai_down": {
+        "English": "New AI photo diagnosis is temporarily unavailable right now. Your photo is safe—please try again shortly, or browse the Offline Crop Guide and Scan History below.",
+        "Telugu": "కొత్త AI ఫోటో పరీక్ష ప్రస్తుతం తాత్కాలికంగా అందుబాటులో లేదు. మీ ఫోటో సురక్షితంగా ఉంది—కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి, లేదా క్రింద ఉన్న ఆఫ్‌లైన్ పంట గైడ్ & స్కాన్ హిస్టరీ చూడండి.",
+        "Hindi": "नई AI फोटो जांच अभी अस्थायी रूप से उपलब्ध नहीं है। आपकी फोटो सुरक्षित है—कृपया थोड़ी देर बाद फिर प्रयास करें, या नीचे ऑफ़लाइन फसल गाइड और स्कैन इतिहास देखें।",
+        "Tamil": "புதிய AI புகைப்பட ஆய்வு இப்போது தற்காலிகமாக இல்லை. உங்கள் புகைப்படம் பாதுகாப்பாக உள்ளது—சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும், அல்லது கீழே உள்ள பயிர் வழிகாட்டி & வரலாற்றைப் பார்க்கவும்.",
+        "Kannada": "ಹೊಸ AI ಫೋಟೋ ಪರೀಕ್ಷೆ ಇದೀಗ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಫೋಟೋ ಸುರಕ್ಷಿತವಾಗಿದೆ—ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಕೆಳಗಿನ ಆಫ್‌ಲೈನ್ ಬೆಳೆ ಮಾರ್ಗದರ್ಶಿ ಮತ್ತು ಇತಿಹಾಸವನ್ನು ನೋಡಿ.",
+    },
+}
+
+INCONCLUSIVE_FALLBACK = {
+    "English": {
+        "status_label": "Inconclusive",
+        "explanation": "The photo could not be clearly assessed. Please capture a sharp, close-up daylight photo of a Rice, Tomato, Potato, or Chilli leaf.",
+        "precautions": [
+            "Take a close-up photo of a single leaf in bright daylight.",
+            "Ensure the leaf is sharp, clean, and not blurry.",
+        ],
+        "disclaimer": "Preliminary visual screening only. Please consult your local Agriculture Officer or KVK.",
+    },
+    "Telugu": {
+        "status_label": "స్పష్టంగా నిర్ధారించలేకపోయాము",
+        "explanation": "ఈ ఫోటో స్పష్టంగా లేకపోవడం వల్ల నిర్ధారించలేకపోయాము. దయచేసి పగటి వెలుతురులో వరి, టమోటా, బంగాళాదుంప లేదా మిరప ఆకును దగ్గరగా స్పష్టంగా ఫోటో తీసి పంపండి.",
+        "precautions": [
+            "పగటి వెలుతురులో ఒకే ఆకును దగ్గరగా ఫోటో తీయండి.",
+            "ఫోటో మసకగా లేకుండా స్పష్టంగా ఉండేలా చూసుకోండి.",
+        ],
+        "disclaimer": "ఇది ప్రాథమిక దృశ్య పరిశీలన మాత్రమే. దయచేసి మీ స్థానిక వ్యవసాయ అధికారి లేదా KVK ని సంప్రదించండి.",
+    },
+    "Hindi": {
+        "status_label": "अनिश्चित परिणाम",
+        "explanation": "फोटो स्पष्ट न होने के कारण जांच पूरी नहीं हो सकी। कृपया दिन की रोशनी में धान, टमाटर, आलू या मिर्च के पत्ते की साफ और नजदीकी फोटो लें।",
+        "precautions": [
+            "दिन की रोशनी में एक पत्ते की नजदीकी और साफ फोटो लें।",
+            "सुनिश्चित करें कि फोटो धुंधली न हो।",
+        ],
+        "disclaimer": "यह केवल प्रारंभिक दृश्य जांच है। कृपया अपने स्थानीय कृषि अधिकारी या KVK से सलाह लें।",
+    },
+    "Tamil": {
+        "status_label": "தெளிவற்ற முடிவு",
+        "explanation": "புகைப்படம் தெளிவாக இல்லாததால் ஆய்வு செய்ய முடியவில்லை. பகல் வெளிச்சத்தில் நெல், தக்காளி, உருளைக்கிழங்கு அல்லது மிளகாய் இலையை அருகில் தெளிவாக புகைப்படம் எடுக்கவும்.",
+        "precautions": [
+            "பகல் வெளிச்சத்தில் ஒரு இலையை அருகில் தெளிவாக புகைப்படம் எடுக்கவும்.",
+            "புகைப்படம் மங்கலாக இல்லாமல் பார்த்துக்கொள்ளவும்.",
+        ],
+        "disclaimer": "இது ஆரம்பகட்ட பார்வை ஆய்வு மட்டுமே. உங்கள் உள்ளூர் வேளாண் அதிகாரி அல்லது KVK-ஐ அணுகவும்.",
+    },
+    "Kannada": {
+        "status_label": "ಸ್ಪಷ್ಟವಾಗಿ ನಿರ್ಧರಿಸಲಾಗಲಿಲ್ಲ",
+        "explanation": "ಫೋಟೋ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲದ ಕಾರಣ ಪರೀಕ್ಷಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಹಗಲು ಬೆಳಕಿನಲ್ಲಿ ಭತ್ತ, ಟೊಮೆಟೊ, ಆಲೂಗಡ್ಡೆ ಅಥವಾ ಮೆಣಸಿನಕಾಯಿ ಎಲೆಯ ಹತ್ತಿರದ ಸ್ಪಷ್ಟ ಫೋಟೋ ತೆಗೆಯಿರಿ.",
+        "precautions": [
+            "ಹಗಲು ಬೆಳಕಿನಲ್ಲಿ ಒಂದೇ ಎಲೆಯ ಹತ್ತಿರದ ಫೋಟೋ ತೆಗೆಯಿರಿ.",
+            "ಫೋಟೋ ಮಸುಕಾಗಿಲ್ಲದೆ ಸ್ಪಷ್ಟವಾಗಿರುವಂತೆ ನೋಡಿಕೊಳ್ಳಿ.",
+        ],
+        "disclaimer": "ಇದು ಪ್ರಾಥಮಿಕ ದೃಶ್ಯ ಪರಿಶೀಲನೆ ಮಾತ್ರ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಸ್ಥಳೀಯ ಕೃಷಿ ಅಧಿಕಾರಿ ಅಥವಾ KVK ಯನ್ನು ಸಂಪರ್ಕಿಸಿ.",
     },
 }
 
@@ -95,38 +131,6 @@ def init_db():
 init_db()
 
 
-def _parse_json_response(raw_text: str) -> dict:
-    """Safely extracts JSON from Gemini text output."""
-    cleaned = raw_text.strip()
-    if cleaned.startswith("```"):
-        cleaned = cleaned.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-    return json.loads(cleaned)
-
-
-def call_gemini_fast(contents):
-    """
-    Calls fast Gemini models in order with immediate failover (no sleep delays)
-    so responses return within seconds.
-    """
-    last_error = None
-    config = types.GenerateContentConfig(temperature=0.2)
-
-    for model_name in MODEL_FALLBACK_LIST:
-        try:
-            return client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=config,
-            )
-        except Exception as exc:
-            last_error = exc
-            err_lower = str(exc).lower()
-            if any(k in err_lower for k in ["503", "unavailable", "404", "not found", "429", "quota"]):
-                continue  # Immediately try the next fast model
-            raise exc
-    raise last_error
-
-
 def is_valid_image_file(image_bytes: bytes) -> bool:
     """Verifies that uploaded bytes open as a valid image."""
     try:
@@ -137,8 +141,11 @@ def is_valid_image_file(image_bytes: bytes) -> bool:
         return False
 
 
-def analyze_leaf_with_vision(image_bytes: bytes, mime_type: str, selected_crop: str) -> dict:
-    """Uses Gemini Vision to inspect the leaf image honestly without forcing guesses."""
+def analyze_leaf_with_vision(image_bytes: bytes, mime_type: str, selected_crop: str) -> tuple[dict, str]:
+    """
+    Screens the leaf image using the resilient AI gateway (Primary Gemini -> Secondary Vision AI).
+    Never guesses a disease if image is unclear or providers are unavailable.
+    """
     vision_prompt = f"""
 You are a careful agricultural image screening assistant for Indian farmers.
 The farmer selected crop: "{selected_crop}".
@@ -164,11 +171,7 @@ Return ONLY valid JSON:
   "reason": "Visible lesions match typical blast symptoms."
 }}
 """
-    response = call_gemini_fast([
-        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-        vision_prompt,
-    ])
-    return _parse_json_response(response.text)
+    return generate_resilient_json(vision_prompt, image_bytes=image_bytes, mime_type=mime_type)
 
 
 def generate_farmer_guidance(
@@ -180,8 +183,7 @@ def generate_farmer_guidance(
     language: str,
 ) -> dict:
     """
-    Uses Gemini to explain retrieved ICAR/SAU guidelines in simple regional language.
-    Caches verified responses to speed up repeat queries.
+    Generates regional-language farmer guidance strictly grounded in retrieved ICAR/SAU documents.
     """
     cache_key = (crop.lower(), health_status, disease_name.lower(), language)
     if cache_key in GUIDANCE_CACHE:
@@ -214,14 +216,16 @@ STRICT SAFETY RULES:
   "disclaimer": "Clear agricultural disclaimer advising consultation with a local Agriculture Officer or KVK before applying any treatment"
 }}
 """
-    response = call_gemini_fast(prompt)
-    parsed = _parse_json_response(response.text)
+    parsed, _ = generate_resilient_json(prompt)
     GUIDANCE_CACHE[cache_key] = parsed
     return parsed
 
 
-def build_inconclusive_response(crop_label: str, reason: str, language: str) -> dict:
-    """Generates a polite Inconclusive response in the farmer's selected language."""
+def build_inconclusive_response(crop_label: str, reason: str, language: str, provider_used: str) -> dict:
+    """Builds a polite Inconclusive response without guessing any disease."""
+    lang_key = language if language in INCONCLUSIVE_FALLBACK else "English"
+    fallback_data = INCONCLUSIVE_FALLBACK[lang_key]
+
     prompt = f"""
 You are PLANTORA, a helpful agricultural assistant for Indian farmers.
 Crop / Image Note: {crop_label}
@@ -239,18 +243,9 @@ Return ONLY valid JSON:
 }}
 """
     try:
-        response = call_gemini_fast(prompt)
-        data = _parse_json_response(response.text)
+        data, _ = generate_resilient_json(prompt)
     except Exception:
-        data = {
-            "status_label": "Inconclusive",
-            "explanation": f"{reason} Please capture a clear, close-up photo of a Rice, Tomato, Potato, or Chilli leaf in good daylight.",
-            "precautions": [
-                "Take a close-up photo of a single leaf in bright daylight.",
-                "Ensure the image is sharp and not blurry.",
-            ],
-            "disclaimer": "Preliminary visual screening only. Please consult a local Agriculture Officer or KVK.",
-        }
+        data = fallback_data
 
     return {
         "status": "success",
@@ -258,14 +253,16 @@ Return ONLY valid JSON:
         "crop_identified": crop_label,
         "language": language,
         "health_status": "Inconclusive",
-        "status_label": data.get("status_label", "Inconclusive"),
+        "status_label": data.get("status_label", fallback_data["status_label"]),
         "prediction": "Inconclusive",
-        "explanation": data.get("explanation", ""),
+        "explanation": data.get("explanation", fallback_data["explanation"]),
         "symptoms": [],
-        "precautions": data.get("precautions", []),
+        "precautions": data.get("precautions", fallback_data["precautions"]),
         "solutions": [],
         "sources": [],
-        "disclaimer": data.get("disclaimer", ""),
+        "disclaimer": data.get("disclaimer", fallback_data["disclaimer"]),
+        "provider_used": provider_used,
+        "ai_status": get_ai_service_status(language),
     }
 
 
@@ -274,18 +271,40 @@ def serve_frontend():
     return FileResponse(FRONTEND_PATH)
 
 
+@app.get("/ai-status")
+def ai_status_endpoint(language: str = "English"):
+    """Returns current AI availability status for the frontend indicator."""
+    return {"status": "success", **get_ai_service_status(language)}
+
+
+@app.get("/crop-guide")
+def offline_crop_guide(crop: str = ""):
+    """
+    100% offline-ready verified agricultural knowledge endpoint.
+    Remains fully accessible even if all external AI providers are down for a full day.
+    """
+    crop_filter = crop.strip().lower()
+    guides = []
+    for doc in VERIFIED_DOCUMENTS:
+        if crop_filter and doc["crop"] != crop_filter:
+            continue
+        guides.append({
+            "id": doc["id"],
+            "crop": doc["crop"].capitalize(),
+            "condition": doc["condition"],
+            "source": doc["source"],
+            "details": doc["text"],
+        })
+    return {"status": "success", "count": len(guides), "guides": guides}
+
+
 @app.post("/predict")
 async def predict_disease(
     crop: str = Form(...),
     language: str = Form("English"),
+    request_id: str = Form(""),
     image: UploadFile = File(...),
 ):
-    if not client:
-        return JSONResponse(
-            status_code=500,
-            content={"status": "error", "error": "GEMINI_API_KEY is missing in .env file."},
-        )
-
     if image.content_type not in ["image/jpeg", "image/png", "image/jpg"]:
         msg = ERROR_MESSAGES["invalid_type"].get(language, ERROR_MESSAGES["invalid_type"]["English"])
         return JSONResponse(status_code=400, content={"status": "error", "error": msg})
@@ -299,12 +318,21 @@ async def predict_disease(
         msg = ERROR_MESSAGES["invalid_leaf"].get(language, ERROR_MESSAGES["invalid_leaf"]["English"])
         return JSONResponse(status_code=400, content={"status": "error", "error": msg})
 
+    # Duplicate request guard (prevents duplicate DB writes & API calls on retries)
+    img_hash = hashlib.sha256(image_bytes).hexdigest()[:16]
+    dedup_key = request_id.strip() or f"{img_hash}:{crop.strip().lower()}:{language}"
+    now = time.time()
+    if dedup_key in RECENT_REQUEST_CACHE:
+        cached_time, cached_payload = RECENT_REQUEST_CACHE[dedup_key]
+        if (now - cached_time) < REQUEST_DEDUP_TTL_SECONDS:
+            return cached_payload
+
     mime_type = "image/png" if image.content_type == "image/png" else "image/jpeg"
     selected_crop_clean = crop.strip().capitalize()
 
     try:
-        # 1. Gemini Vision leaf inspection
-        vision_result = analyze_leaf_with_vision(image_bytes, mime_type, selected_crop_clean)
+        # 1. Resilient Vision AI leaf inspection (Gemini -> Secondary Vision AI)
+        vision_result, provider_used = analyze_leaf_with_vision(image_bytes, mime_type, selected_crop_clean)
 
         if not vision_result.get("is_plant_leaf", False):
             msg = ERROR_MESSAGES["invalid_leaf"].get(language, ERROR_MESSAGES["invalid_leaf"]["English"])
@@ -327,7 +355,7 @@ async def predict_disease(
                 if identified_crop.lower() == "unsupported"
                 else (identified_crop if identified_crop != "Unknown" else selected_crop_clean)
             )
-            inconclusive_payload = build_inconclusive_response(crop_display, reason, language)
+            inconclusive_payload = build_inconclusive_response(crop_display, reason, language, provider_used)
 
             timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             with sqlite3.connect(DB_PATH) as conn:
@@ -335,6 +363,7 @@ async def predict_disease(
                     "INSERT INTO scans (crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?)",
                     (crop_display, "Inconclusive", image.filename or "leaf.jpg", "Pending", timestamp),
                 )
+            RECENT_REQUEST_CACHE[dedup_key] = (time.time(), inconclusive_payload)
             return inconclusive_payload
 
         # 3. Retrieve verified ICAR / Agricultural University guidelines
@@ -343,14 +372,26 @@ async def predict_disease(
         rag_data = retrieve_guideline(crop_key, rag_query)
 
         # 4. Generate farmer-friendly multilingual guidance strictly from retrieved docs
-        guidance = generate_farmer_guidance(
-            crop=identified_crop,
-            health_status=health_status,
-            disease_name="Healthy Leaf" if health_status == "Healthy" else disease_name,
-            visual_observations=visual_observations,
-            rag_context=rag_data["context"],
-            language=language,
-        )
+        try:
+            guidance = generate_farmer_guidance(
+                crop=identified_crop,
+                health_status=health_status,
+                disease_name="Healthy Leaf" if health_status == "Healthy" else disease_name,
+                visual_observations=visual_observations,
+                rag_context=rag_data["context"],
+                language=language,
+            )
+        except Exception:
+            # If translation LLM fails right after vision succeeded, return raw verified RAG text safely
+            guidance = {
+                "status_label": health_status,
+                "disease_label": "Healthy Leaf" if health_status == "Healthy" else disease_name,
+                "explanation": rag_data["context"],
+                "symptoms": visual_observations,
+                "precautions": [],
+                "solutions": [],
+                "disclaimer": "Preliminary visual screening only. Please consult your local Agriculture Officer or KVK.",
+            }
 
         display_prediction = (
             guidance.get("disease_label", "Healthy Leaf")
@@ -367,7 +408,7 @@ async def predict_disease(
                 (identified_crop, db_disease_entry, image.filename or "leaf.jpg", "Pending", timestamp),
             )
 
-        return {
+        response_payload = {
             "status": "success",
             "crop": identified_crop,
             "crop_identified": identified_crop,
@@ -381,16 +422,23 @@ async def predict_disease(
             "solutions": guidance.get("solutions", []),
             "sources": rag_data["sources"],
             "disclaimer": guidance.get("disclaimer", ""),
+            "provider_used": provider_used,
+            "ai_status": get_ai_service_status(language),
         }
+        RECENT_REQUEST_CACHE[dedup_key] = (time.time(), response_payload)
+        return response_payload
 
     except Exception as exc:
-        err_str = str(exc).lower()
-        if any(code in err_str for code in ["503", "unavailable", "429", "quota", "resource_exhausted"]):
-            msg = ERROR_MESSAGES["server_busy"].get(language, ERROR_MESSAGES["server_busy"]["English"])
-            return JSONResponse(status_code=503, content={"status": "error", "error": msg})
+        # Never use RAG alone to guess a disease when all vision providers are down
+        msg = ERROR_MESSAGES["all_ai_down"].get(language, ERROR_MESSAGES["all_ai_down"]["English"])
         return JSONResponse(
-            status_code=500,
-            content={"status": "error", "error": f"Analysis failed: {str(exc)}"},
+            status_code=503,
+            content={
+                "status": "error",
+                "error": msg,
+                "offline_guide_available": True,
+                "ai_status": get_ai_service_status(language),
+            },
         )
 
 
