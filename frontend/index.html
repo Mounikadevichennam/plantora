@@ -32,9 +32,14 @@
     .brand h1 { font-size: 1.45rem; letter-spacing: 0.5px; }
     .brand p { font-size: 0.85rem; opacity: 0.9; }
 
-    .lang-box { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); padding: 6px 12px; border-radius: 8px; }
+    .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .lang-box, .auth-box { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); padding: 6px 12px; border-radius: 8px; }
     .lang-box label { font-size: 0.85rem; font-weight: 600; }
     .lang-box select { padding: 5px 8px; border-radius: 6px; border: none; font-size: 0.9rem; font-weight: 600; color: var(--primary-dark); cursor: pointer; }
+
+    .auth-btn { background: #fff; color: var(--primary-dark); border: none; padding: 6px 12px; border-radius: 6px; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+    .auth-btn:hover { background: #e8f5ee; }
+    .guest-tag { font-size: 0.82rem; opacity: 0.92; font-weight: 600; }
 
     .container { max-width: 920px; margin: 22px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 20px; }
     .card { background: var(--card); border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(16, 42, 67, 0.06); border: 1px solid var(--border); }
@@ -42,7 +47,7 @@
 
     .form-group { margin-bottom: 16px; }
     .form-group label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.95rem; }
-    select.crop-select { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 1rem; background: #fff; color: var(--text); }
+    select.crop-select, input.text-input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 1rem; background: #fff; color: var(--text); }
 
     .input-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 520px) { .input-actions { grid-template-columns: 1fr; } }
@@ -52,7 +57,7 @@
     .btn-primary { background: var(--primary); color: #fff; width: 100%; font-size: 1.02rem; padding: 13px; }
     .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
     .btn-outline { background: var(--primary-light); color: var(--primary-dark); border: 1.5px solid #b7dec6; }
-    .btn-secondary { background: #eef2f6; color: var(--text); }
+    .btn-secondary { background: #eef2f6; color: var(--text); width: 100%; }
 
     .camera-box, .preview-box { margin-top: 14px; border: 1.5px dashed #b7dec6; border-radius: 10px; padding: 12px; text-align: center; background: #fafcfb; display: none; }
     video, .preview-box img { max-width: 100%; max-height: 280px; border-radius: 8px; object-fit: contain; }
@@ -86,6 +91,10 @@
     .source-box { background: #eef6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 10px 12px; border-radius: 8px; font-size: 0.88rem; margin-bottom: 12px; }
     .disclaimer-box { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; padding: 10px 12px; border-radius: 8px; font-size: 0.87rem; }
 
+    .history-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .history-header h2 { margin-bottom: 0; }
+    .history-scope { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+
     .table-wrapper { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 540px; font-size: 0.9rem; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
@@ -95,46 +104,147 @@
     .btn-treat { background: #d1fae5; color: #065f46; }
     .btn-del { background: #fee2e2; color: #991b1b; }
 
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
-    .modal-card { background: #fff; border-radius: 16px; max-width: 420px; width: 100%; padding: 24px; text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22); }
-    .modal-card h2 { color: var(--primary-dark); margin-bottom: 6px; }
+    /* Full-Screen Sunlit Green Paddy Field Background for Step 1 & Step 2 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: #2f7a2c;
+      background-image:
+        linear-gradient(rgba(10, 38, 18, 0.28), rgba(10, 38, 18, 0.42)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f6f28a'/%3E%3Cstop offset='14%25' stop-color='%23bce35a'/%3E%3Cstop offset='40%25' stop-color='%2374c443'/%3E%3Cstop offset='75%25' stop-color='%233b8c2e'/%3E%3Cstop offset='100%25' stop-color='%23194d1e'/%3E%3C/linearGradient%3E%3CradialGradient id='sun' cx='76%25' cy='6%25' r='48%25'%3E%3Cstop offset='0%25' stop-color='%23fffbe0' stop-opacity='0.95'/%3E%3Cstop offset='45%25' stop-color='%23e8f57a' stop-opacity='0.45'/%3E%3Cstop offset='100%25' stop-color='%2374c443' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='patch' cx='74%25' cy='82%25' r='22%25'%3E%3Cstop offset='0%25' stop-color='%23e5f26d' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%23256324' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1440' height='900' fill='url(%23sky)'/%3E%3Crect width='1440' height='900' fill='url(%23sun)'/%3E%3Cpath d='M0 240 Q360 210 720 245 T1440 230 L1440 900 L0 900 Z' fill='%2359ad38' opacity='0.55'/%3E%3Cpath d='M0 360 Q420 330 840 370 T1440 350 L1440 900 L0 900 Z' fill='%2343942b' opacity='0.65'/%3E%3Cpath d='M0 500 Q380 465 760 510 T1440 490 L1440 900 L0 900 Z' fill='%232e7521' opacity='0.8'/%3E%3Cg stroke='%239be356' stroke-width='3' fill='none' opacity='0.75'%3E%3Cpath d='M80 900 Q95 720 60 560 M140 900 Q120 710 155 540 M210 900 Q235 730 195 570 M290 900 Q270 700 315 520 M370 900 Q395 720 355 550 M450 900 Q430 690 475 510 M540 900 Q565 730 520 560 M630 900 Q610 700 655 525 M720 900 Q745 725 700 555 M810 900 Q790 695 835 515 M900 900 Q925 730 880 560 M990 900 Q970 705 1015 530 M1080 900 Q1105 725 1060 550 M1170 900 Q1150 695 1195 520 M1260 900 Q1285 725 1245 555 M1350 900 Q1330 700 1375 525'/%3E%3C/g%3E%3Cg stroke='%23164519' stroke-width='4' fill='none' opacity='0.85'%3E%3Cpath d='M45 900 Q60 760 30 630 M115 900 Q95 750 130 620 M185 900 Q205 770 170 640 M260 900 Q240 745 280 610 M340 900 Q360 765 325 635 M420 900 Q400 740 440 605 M505 900 Q525 770 490 640 M595 900 Q575 745 615 615 M685 900 Q705 765 670 635 M775 900 Q755 740 795 605 M865 900 Q885 770 850 640 M955 900 Q935 745 975 615 M1045 900 Q1065 765 1030 635 M1135 900 Q1115 740 1155 605 M1225 900 Q1245 770 1210 640 M1315 900 Q1295 745 1335 615 M1400 900 Q1385 760 1415 630'/%3E%3C/g%3E%3Cg stroke='%23d8ed6b' stroke-width='3.5' stroke-linecap='round' fill='none' opacity='0.85'%3E%3Cpath d='M155 540 Q180 555 195 585 M315 520 Q340 535 355 565 M475 510 Q500 525 515 555 M655 525 Q680 540 695 570 M835 515 Q860 530 875 560 M1015 530 Q1040 545 1055 575 M1195 520 Q1220 535 1235 565 M1375 525 Q1395 540 1410 570'/%3E%3C/g%3E%3Crect width='1440' height='900' fill='url(%23patch)'/%3E%3C/svg%3E");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+      z-index: 999;
+    }
+
+    .modal-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border-radius: 16px;
+      max-width: 430px;
+      width: 100%;
+      padding: 26px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+    }
+
+    .step-badge { display: inline-block; background: var(--primary-light); color: var(--primary-dark); font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; }
+    .modal-card h2 { color: var(--primary-dark); margin-bottom: 6px; font-size: 1.35rem; }
     .modal-card p { color: var(--muted); font-size: 0.92rem; margin-bottom: 16px; }
+
+    .guest-hero-btn { width: 100%; padding: 13px; border-radius: 10px; border: 2px solid var(--primary); background: var(--primary-light); color: var(--primary-dark); font-size: 1rem; font-weight: 700; cursor: pointer; margin-bottom: 14px; }
+    .guest-hero-btn:hover { background: var(--primary); color: #fff; }
+
+    .divider-text { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.82rem; font-weight: 600; margin-bottom: 14px; }
+    .divider-text::before, .divider-text::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
     .modal-lang-list { display: flex; flex-direction: column; gap: 9px; }
     .modal-lang-btn { padding: 11px; border-radius: 10px; border: 1.5px solid #cbe4d4; background: #f5fbf7; color: var(--primary-dark); font-size: 1rem; font-weight: 700; cursor: pointer; }
     .modal-lang-btn:hover { background: var(--primary); color: #fff; }
+
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .auth-tab { padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8faf9; font-weight: 700; cursor: pointer; color: var(--muted); }
+    .auth-tab.active { background: var(--primary-light); color: var(--primary-dark); border-color: var(--primary); }
+    .auth-form { text-align: left; display: flex; flex-direction: column; gap: 11px; }
+    .auth-error { color: var(--danger-text); background: var(--danger-bg); padding: 8px 10px; border-radius: 7px; font-size: 0.86rem; display: none; margin-bottom: 10px; }
+    .auth-footer { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
   </style>
 </head>
 <body>
 
-  <div id="langModal" class="modal-backdrop">
+  <!-- STEP 1: Guest / Login / Sign-Up Screen (Full-Screen Paddy Field Background) -->
+  <div id="accessModal" class="modal-backdrop">
     <div class="modal-card">
+      <span class="step-badge">Step 1 of 2</span>
       <h2>🌱 Welcome to PLANTORA</h2>
-      <p>Select your preferred language / మీ భాషను ఎంచుకోండి</p>
-      <div class="modal-lang-list">
-        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Telugu');">తెలుగు (Telugu)</button>
-        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('English');">English</button>
-        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Hindi');">हिन्दी (Hindi)</button>
-        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Tamil');">தமிழ் (Tamil)</button>
-        <button type="button" class="modal-lang-btn" onclick="document.getElementById('langModal').style.display='none'; changeLanguage('Kannada');">ಕನ್ನಡ (Kannada)</button>
+      <p>Start immediately as a Guest, or Login / Sign Up to save your personal scan history.</p>
+
+      <button type="button" class="guest-hero-btn" onclick="continueAsGuest()">
+        🚀 Continue as Guest (Instant Scan)
+      </button>
+
+      <div id="savedUserWrap" style="display:none; margin-bottom:14px;">
+        <button type="button" class="btn btn-primary" id="continueSavedUserBtn" onclick="continueWithSavedAccount()">
+          👤 Continue as Farmer
+        </button>
+      </div>
+
+      <div class="divider-text">OR LOGIN / SIGN UP</div>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="switchAuthMode('login')">Login</button>
+        <button type="button" id="tabSignupBtn" class="auth-tab" onclick="switchAuthMode('signup')">Sign Up</button>
+      </div>
+
+      <div id="authErrorBox" class="auth-error"></div>
+
+      <div class="auth-form">
+        <div id="signupNameGroup" style="display:none;">
+          <label style="font-size:0.86rem;font-weight:600;display:block;margin-bottom:4px;">Full Name</label>
+          <input type="text" id="authNameInput" class="text-input" placeholder="e.g., Ramesh Kumar" />
+        </div>
+        <div>
+          <label style="font-size:0.86rem;font-weight:600;display:block;margin-bottom:4px;">Phone Number or Email</label>
+          <input type="text" id="authIdInput" class="text-input" placeholder="e.g., 9876543210" />
+        </div>
+        <div>
+          <label style="font-size:0.86rem;font-weight:600;display:block;margin-bottom:4px;">Password</label>
+          <input type="password" id="authPassInput" class="text-input" placeholder="Min 4 characters" />
+        </div>
+      </div>
+
+      <div class="auth-footer">
+        <button type="button" id="authSubmitBtn" class="btn btn-primary" onclick="submitAuthForm()">Login</button>
       </div>
     </div>
   </div>
 
+  <!-- STEP 2: Language Selection Screen (Full-Screen Paddy Field Background) -->
+  <div id="langModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <span class="step-badge">Step 2 of 2</span>
+      <h2>🌐 Choose Your Language</h2>
+      <p>మీ భాషను ఎంచుకోండి / अपनी भाषा चुनें</p>
+      <div class="modal-lang-list">
+        <button type="button" class="modal-lang-btn" onclick="finishSetupWithLanguage('Telugu')">తెలుగు (Telugu)</button>
+        <button type="button" class="modal-lang-btn" onclick="finishSetupWithLanguage('English')">English</button>
+        <button type="button" class="modal-lang-btn" onclick="finishSetupWithLanguage('Hindi')">हिन्दी (Hindi)</button>
+        <button type="button" class="modal-lang-btn" onclick="finishSetupWithLanguage('Tamil')">தமிழ் (Tamil)</button>
+        <button type="button" class="modal-lang-btn" onclick="finishSetupWithLanguage('Kannada')">ಕನ್ನಡ (Kannada)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Main Application Page -->
   <header>
     <div class="header-inner">
       <div class="brand">
         <h1>🌿 PLANTORA</h1>
         <p id="uiSubtitle">Intelligent Crop Health Monitoring & Smart Farming Guide</p>
       </div>
-      <div class="lang-box">
-        <label for="languageSelect" id="uiLangLabel">Language:</label>
-        <select id="languageSelect" onchange="changeLanguage(this.value)">
-          <option value="Telugu">తెలుగు (Telugu)</option>
-          <option value="English" selected>English</option>
-          <option value="Hindi">हिन्दी (Hindi)</option>
-          <option value="Tamil">தமிழ் (Tamil)</option>
-          <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
-        </select>
+      <div class="header-controls">
+        <div class="lang-box">
+          <label for="languageSelect" id="uiLangLabel">Language:</label>
+          <select id="languageSelect" onchange="changeLanguage(this.value)">
+            <option value="Telugu">తెలుగు (Telugu)</option>
+            <option value="English" selected>English</option>
+            <option value="Hindi">हिन्दी (Hindi)</option>
+            <option value="Tamil">தமிழ் (Tamil)</option>
+            <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+          </select>
+        </div>
+        <div class="auth-box" id="authHeaderBox">
+          <span class="guest-tag" id="uiGuestTag">Guest Mode</span>
+          <button type="button" class="auth-btn" onclick="openAccessModalFromHeader()">Login / Sign Up</button>
+        </div>
       </div>
     </div>
   </header>
@@ -171,7 +281,7 @@
             <button type="button" class="btn btn-primary" style="width:auto" onclick="capturePhoto()">
               📸 <span id="uiCaptureBtn">Capture</span>
             </button>
-            <button type="button" class="btn btn-secondary" onclick="stopCamera()">
+            <button type="button" class="btn btn-secondary" style="width:auto" onclick="stopCamera()">
               ✖ <span id="uiCancelBtn">Cancel</span>
             </button>
           </div>
@@ -180,7 +290,7 @@
         <div id="previewBox" class="preview-box">
           <img id="previewImg" alt="Selected leaf preview" />
           <div class="cam-controls">
-            <button type="button" class="btn btn-secondary" onclick="clearImage()">
+            <button type="button" class="btn btn-secondary" style="width:auto" onclick="clearImage()">
               🔄 <span id="uiRetakeBtn">Change / Retake Photo</span>
             </button>
           </div>
@@ -231,7 +341,10 @@
     </section>
 
     <section class="card">
-      <h2 id="uiHistoryTitle">📋 Recent Scan History</h2>
+      <div class="history-header">
+        <h2 id="uiHistoryTitle">📋 Recent Scan History</h2>
+        <span class="history-scope" id="uiHistoryScope">Showing: Guest Scans</span>
+      </div>
       <div class="table-wrapper">
         <table>
           <thead>
@@ -254,6 +367,11 @@
       English: {
         subtitle: "Intelligent Crop Health Monitoring & Smart Farming Guide",
         langLabel: "Language:",
+        guestMode: "Guest Mode",
+        loginSignup: "Login / Sign Up",
+        logout: "Logout",
+        guestHistory: "Showing: Guest Scans",
+        userHistory: "Showing Personal History:",
         scanTitle: "📸 Leaf Health Screening",
         cropLabel: "1. Select Crop (Optional – AI also auto-detects):",
         photoLabel: "2. Upload or Capture Leaf Photo:",
@@ -284,6 +402,11 @@
       Telugu: {
         subtitle: "తెలివైన పంట ఆరోగ్య పర్యవేక్షణ & వ్యవసాయ మార్గదర్శి",
         langLabel: "భాష:",
+        guestMode: "గెస్ట్ మోడ్",
+        loginSignup: "లాగిన్ / సైన్ అప్",
+        logout: "లాగౌట్",
+        guestHistory: "గెస్ట్ స్కాన్ హిస్టరీ",
+        userHistory: "వ్యక్తిగత హిస్టరీ:",
         scanTitle: "📸 ఆకు ఆరోగ్య పరీక్ష",
         cropLabel: "1. పంటను ఎంచుకోండి (AI స్వయంగా కూడా గుర్తిస్తుంది):",
         photoLabel: "2. ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా తీయండి:",
@@ -314,6 +437,11 @@
       Hindi: {
         subtitle: "स्मार्ट फसल स्वास्थ्य निगरानी और कृषि मार्गदर्शिका",
         langLabel: "भाषा:",
+        guestMode: "गेस्ट मोड",
+        loginSignup: "लॉगिन / साइन अप",
+        logout: "लॉगआउट",
+        guestHistory: "गेस्ट स्कैन इतिहास",
+        userHistory: "व्यक्तिगत इतिहास:",
         scanTitle: "📸 पत्ते की स्वास्थ्य जांच",
         cropLabel: "1. फसल चुनें (AI अपने आप भी पहचान लेता है):",
         photoLabel: "2. पत्ते की फोटो अपलोड करें या खींचें:",
@@ -344,6 +472,11 @@
       Tamil: {
         subtitle: "புத்திசாலித்தனமான பயிர் ஆரோக்கிய கண்காணிப்பு வழிகாட்டி",
         langLabel: "மொழி:",
+        guestMode: "விருந்தினர் முறை",
+        loginSignup: "உள்நுழை / பதிவு செய்",
+        logout: "வெளியேறு",
+        guestHistory: "விருந்தினர் ஸ்கேன் வரலாறு",
+        userHistory: "தனிப்பட்ட வரலாறு:",
         scanTitle: "📸 இலை ஆரோக்கிய பரிசோதனை",
         cropLabel: "1. பயிரைத் தேர்ந்தெடுக்கவும் (AI தானாகவும் கண்டறியும்):",
         photoLabel: "2. இலை புகைப்படத்தைப் பதிவேற்றவும் அல்லது எடுக்கவும்:",
@@ -374,6 +507,11 @@
       Kannada: {
         subtitle: "ಬುದ್ಧಿವಂತ ಬೆಳೆ ಆರೋಗ್ಯ ಮೇಲ್ವಿಚಾರಣೆ ಮತ್ತು ಕೃಷಿ ಮಾರ್ಗದರ್ಶಿ",
         langLabel: "ಭಾಷೆ:",
+        guestMode: "ಅತಿಥಿ ಮೋಡ್",
+        loginSignup: "ಲಾಗಿನ್ / ಸೈನ್ ಅಪ್",
+        logout: "ಲಾಗ್ ಔಟ್",
+        guestHistory: "ಅತಿಥಿ ಸ್ಕ್ಯಾನ್ ಇತಿಹಾಸ",
+        userHistory: "ವೈಯಕ್ತಿಕ ಇತಿಹಾಸ:",
         scanTitle: "📸 ಎಲೆ ಆರೋಗ್ಯ ತಪಾಸಣೆ",
         cropLabel: "1. ಬೆಳೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ (AI ಸ್ವಯಂಚಾಲಿತವಾಗಿಯೂ ಗುರುತಿಸುತ್ತದೆ):",
         photoLabel: "2. ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ತೆಗೆಯಿರಿ:",
@@ -404,6 +542,11 @@
     };
 
     let currentLanguage = sessionStorage.getItem("plantora_lang") || "English";
+    let authToken = localStorage.getItem("plantora_token") || "";
+    let currentUser = JSON.parse(localStorage.getItem("plantora_user") || "null");
+    let authMode = "login";
+    let isInitialOnboarding = true;
+
     let compressedImageBlob = null;
     let currentRequestId = "";
     let cameraStream = null;
@@ -415,6 +558,121 @@
 
     function generateRequestId() {
       return "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getAuthHeaders() {
+      return authToken ? { "Authorization": "Bearer " + authToken } : {};
+    }
+
+    function proceedAfterAccessStep() {
+      document.getElementById("accessModal").style.display = "none";
+      if (isInitialOnboarding) {
+        isInitialOnboarding = false;
+        document.getElementById("langModal").style.display = "flex";
+      } else {
+        updateAuthUI();
+        loadHistory();
+      }
+    }
+
+    function continueAsGuest() {
+      authToken = "";
+      currentUser = null;
+      localStorage.removeItem("plantora_token");
+      localStorage.removeItem("plantora_user");
+      proceedAfterAccessStep();
+    }
+
+    function continueWithSavedAccount() {
+      proceedAfterAccessStep();
+    }
+
+    function finishSetupWithLanguage(lang) {
+      document.getElementById("langModal").style.display = "none";
+      changeLanguage(lang);
+    }
+
+    function openAccessModalFromHeader() {
+      isInitialOnboarding = false;
+      document.getElementById("authErrorBox").style.display = "none";
+      document.getElementById("savedUserWrap").style.display = "none";
+      document.getElementById("accessModal").style.display = "flex";
+    }
+
+    function updateAuthUI() {
+      const t = UI_TEXT[currentLanguage];
+      const box = document.getElementById("authHeaderBox");
+      const scope = document.getElementById("uiHistoryScope");
+
+      if (currentUser && authToken) {
+        box.innerHTML =
+          '<span class="guest-tag">👤 ' + escapeHtml(currentUser.name) + '</span>' +
+          '<button type="button" class="auth-btn" onclick="logoutUser()">' + escapeHtml(t.logout) + '</button>';
+        scope.textContent = t.userHistory + " " + currentUser.name;
+      } else {
+        box.innerHTML =
+          '<span class="guest-tag">' + escapeHtml(t.guestMode) + '</span>' +
+          '<button type="button" class="auth-btn" onclick="openAccessModalFromHeader()">' + escapeHtml(t.loginSignup) + '</button>';
+        scope.textContent = t.guestHistory;
+      }
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("authErrorBox").style.display = "none";
+      document.getElementById("tabLoginBtn").classList.toggle("active", mode === "login");
+      document.getElementById("tabSignupBtn").classList.toggle("active", mode === "signup");
+      document.getElementById("signupNameGroup").style.display = mode === "signup" ? "block" : "none";
+      document.getElementById("authSubmitBtn").textContent = mode === "signup" ? "Create Account" : "Login";
+    }
+
+    async function submitAuthForm() {
+      const errBox = document.getElementById("authErrorBox");
+      errBox.style.display = "none";
+
+      const name = document.getElementById("authNameInput").value.trim();
+      const identifier = document.getElementById("authIdInput").value.trim();
+      const password = document.getElementById("authPassInput").value.trim();
+
+      const endpoint = authMode === "signup" ? "/auth/signup" : "/auth/login";
+      const bodyPayload = authMode === "signup" ? { name, identifier, password } : { identifier, password };
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload)
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status === "error") {
+          errBox.textContent = data.error || "Authentication failed.";
+          errBox.style.display = "block";
+          return;
+        }
+
+        authToken = data.token;
+        currentUser = data.user;
+        localStorage.setItem("plantora_token", authToken);
+        localStorage.setItem("plantora_user", JSON.stringify(currentUser));
+
+        proceedAfterAccessStep();
+      } catch (err) {
+        errBox.textContent = "Unable to connect to server.";
+        errBox.style.display = "block";
+      }
+    }
+
+    async function logoutUser() {
+      try {
+        await fetch("/auth/logout", { method: "POST", headers: getAuthHeaders() });
+      } catch (err) {}
+      authToken = "";
+      currentUser = null;
+      localStorage.removeItem("plantora_token");
+      localStorage.removeItem("plantora_user");
+      updateAuthUI();
+      loadHistory();
     }
 
     function changeLanguage(lang) {
@@ -445,6 +703,7 @@
       document.getElementById("thDate").textContent = t.thDate;
       document.getElementById("thActions").textContent = t.thActions;
 
+      updateAuthUI();
       loadHistory();
     }
 
@@ -574,11 +833,16 @@
       formData.append("image", compressedImageBlob, "leaf_capture.jpg");
 
       try {
-        const res = await fetch("/predict", { method: "POST", body: formData, signal: activeAbortController.signal });
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: formData,
+          signal: activeAbortController.signal
+        });
         const data = await res.json();
 
         if (!res.ok || data.status === "error") {
-          showToast(data.error || "Unable to analyze image right now.", data.offline_guide_available ? "info" : "error");
+          showToast(data.error || "Unable to analyze image right now.", "error");
           return;
         }
 
@@ -654,7 +918,7 @@
       const t = UI_TEXT[currentLanguage];
       const tbody = document.getElementById("historyBody");
       try {
-        const res = await fetch("/history");
+        const res = await fetch("/history", { headers: getAuthHeaders() });
         const data = await res.json();
         const rows = data.history || [];
         if (rows.length === 0) {
@@ -678,17 +942,18 @@
     }
 
     async function markScanTreated(id) {
-      await fetch("/history/" + id, { method: "PUT" });
+      await fetch("/history/" + id, { method: "PUT", headers: getAuthHeaders() });
       loadHistory();
     }
 
     async function deleteScan(id) {
-      await fetch("/history/" + id, { method: "DELETE" });
+      await fetch("/history/" + id, { method: "DELETE", headers: getAuthHeaders() });
       loadHistory();
     }
 
-    if (sessionStorage.getItem("plantora_lang")) {
-      document.getElementById("langModal").style.display = "none";
+    if (currentUser && authToken) {
+      document.getElementById("savedUserWrap").style.display = "block";
+      document.getElementById("continueSavedUserBtn").textContent = "👤 Continue as " + currentUser.name;
     }
     changeLanguage(currentLanguage);
   </script>
