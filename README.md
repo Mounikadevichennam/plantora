@@ -1,39 +1,37 @@
 # PLANTORA
-# PLANTORA – Functional Testing & Debugging Report (Day 12)
-
 **Project:** PLANTORA – Intelligent Crop Health Monitoring & Smart Farming System  
 **Intern:** Mounika Devi Chennam  
 **Domain:** AI & Automation  
 
----
+# 🌿 PLANTORA — Multilingual Crop Health Screening & Agricultural Advisory Platform
 
-## 1. Executed Test Cases
-
-| Test Case ID | Feature / Module | Test Scenario | Input Data | Expected Result | Actual Result | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TC-01** | Frontend Validation | Submit form without selecting an image | Crop: `Rice`, Image: `None` | Display red client-side validation error without calling API | Displayed `Validation Error: Please select a leaf image before analyzing.` | Pass |
-| **TC-02** | Leaf Image Validation | Upload a non-leaf image (random photo/screenshot) | Crop: `Tomato`, Image: Non-leaf PNG/JPG | Backend rejects image and returns HTTP `400` error | Red error box displayed: `Invalid image! Please upload a clear plant leaf photo.` | Pass |
-| **TC-03** | End-to-End Scan (`POST /predict`) | Upload a valid crop leaf image | Crop: `Tomato`, Image: Valid leaf JPG | Disable button, show loading state, save to SQLite, display result & refresh history | Result displayed with Estimated Possibility & Disclaimer; new row added to Scan History | Pass |
-| **TC-04** | Update Status (`PUT /history/<id>`) | Mark a pending scan as `Treated` | Click `Treated` button on latest scan row | Update status to `Treated` in SQLite and reflect in UI | Status updated to green `Treated` badge immediately | Pass |
-| **TC-05** | Delete Record (`DELETE /history/<id>`) | Delete an existing scan record | Click `Delete` button on a scan row | Remove record from SQLite and refresh Scan History table | Record deleted and table refreshed without page reload | Pass |
-| **TC-06** | API Error Handling (`404`) | Request an invalid/non-existent API route | `GET /wrong-url` | Return structured JSON `404` error instead of raw HTML | Returned clean JSON error with HTTP `404` status | Pass |
+**PLANTORA** is an AI-assisted crop health screening and smart farming guide designed for Indian farmers. Farmers can capture or upload a leaf photo (**Rice, Tomato, Potato, or Chilli**) and receive preliminary visual screening, visual symptoms, preventive measures, and **ICAR / ANGRAU / CIB&RC-grounded** generic input recommendations in **5 Indian languages**.
 
 ---
 
-## 2. Bugs Identified & Resolved
+## ✨ Key Features
 
-1. **Duplicate Database Records on Rapid Clicks:**
-   * *Issue:* Clicking the "Analyze Crop" button multiple times quickly while a request was in progress inserted duplicate scan rows into SQLite.
-   * *Fix:* Disabled the submit button (`analyzeBtn.disabled = true`) and added a visible loading indicator during API execution, re-enabling it in the `finally` block.
-   * *Retest:* Verified single record insertion per submission.
-
-2. **Raw HTML Error Pages on Invalid API Routes:**
-   * *Issue:* Requesting an undefined endpoint returned default HTML error pages instead of JSON.
-   * *Fix:* Implemented global `@app.errorhandler(404)` and `@app.errorhandler(405)` handlers returning standardized JSON error responses.
-   * *Retest:* Verified clean JSON responses for invalid routes.
+- **🌐 5-Language Farmer Interface:** Complete UI and advisory generation in **Telugu (తెలుగు), English, Hindi (हिन्दी), Tamil (தமிழ்), and Kannada (ಕನ್ನಡ)**.
+- **🔄 Resilient Multi-AI Failover Architecture:** Automatically switches from Primary Vision AI (Gemini) to a Secondary Vision AI backup provider if rate limits or transient outages occur.
+- **📚 Grounded Agricultural Knowledge Base (RAG):** All disease management steps and generic active-ingredient recommendations (e.g., *Tricyclazole 75% WP*, *Mancozeb 75% WP*, *Pseudomonas fluorescens*) are strictly grounded in **ICAR, ANGRAU, TNAU, CPRI, and CIB&RC** guidelines—without promoting commercial brands or inventing dosages.
+- **🔒 Privacy-First Guest Mode & Optional Account:**
+  - **Guest Mode:** Instant access with browser-isolated `X-Guest-Id` so each user's scan history remains private.
+  - **Optional Farmer Account:** PBKDF2-HMAC-SHA256 salted password authentication with Bearer token sessions to sync scan history across devices.
+- **📸 Smart Image Handling & Validation:** Automatic client-side image resizing/compression, server-side MIME & size (`5 MB`) validation, non-leaf image rejection, and safe `Inconclusive` handling for blurry photos.
+- **📋 Interactive Scan History:** Track screened crops, mark issues as **Treated**, or delete old entries.
 
 ---
 
-## 3. Pending Issues / Planned Enhancements
-* **Static Crop Remedy Mapping:** Currently, predictions map to stored crop remedies in SQLite. Integrating a fine-tuned MobileNetV2 disease detection model, ChromaDB RAG with verified agricultural documents, and the Gemini API for 5-language explanations is planned for the upcoming development stages.
-* **Direct Camera Capture:** Currently supports gallery file upload; direct camera capture will be added in the next UI upgrade.
+## 🏗️ Project Structure
+
+```text
+plantora/
+├── backend/
+│   ├── app.py            # FastAPI server, auth, private guest isolation, validation & endpoints
+│   ├── ai_gateway.py     # Resilient primary + secondary Vision AI failover gateway
+│   └── rag.py            # Verified ICAR / ANGRAU / CIB&RC crop & medicine knowledge base
+├── frontend/
+│   └── index.html        # Responsive single-page UI (Onboarding -> Language -> Scanner & History)
+├── requirements.txt      # Python dependencies
+├── .env.example          # Sample environment variable template
+└── README.md             # Project documentation

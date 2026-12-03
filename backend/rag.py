@@ -1,142 +1,67 @@
-import os
-import re
-import math
-import hashlib
+"""
+Verified Agricultural Knowledge Base (ICAR, ANGRAU, TNAU & CIB&RC Guidelines).
+Includes symptom verification, preventive practices, bio-control, and approved generic
+pesticide/fungicide active ingredients (without commercial brand promotion).
+"""
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Render-compatible storage: uses CHROMA_DB_PATH env var on Render (e.g., /tmp/chroma_db)
-# and defaults to backend/chroma_db for local development.
-CHROMA_PATH = os.getenv("CHROMA_DB_PATH", os.path.join(BASE_DIR, "chroma_db"))
-
-
-class SimpleTextEmbedding:
-    """
-    Lightweight pure-Python embedding helper (256-dim normalized vector).
-    Works without heavy native DLLs and keeps RAM usage minimal on Render.
-    """
-    def __init__(self, dim: int = 256):
-        self.dim = dim
-
-    def embed_text(self, text: str) -> list[float]:
-        vec = [0.0] * self.dim
-        tokens = re.findall(r"[a-z0-9]+", text.lower())
-        ngrams = tokens + [f"{tokens[i]}_{tokens[i+1]}" for i in range(len(tokens) - 1)]
-        for gram in ngrams:
-            idx = int(hashlib.md5(gram.encode("utf-8")).hexdigest(), 16) % self.dim
-            vec[idx] += 1.0
-        norm = math.sqrt(sum(v * v for v in vec)) or 1.0
-        return [v / norm for v in vec]
-
-    def __call__(self, input: list[str]) -> list[list[float]]:
-        return [self.embed_text(doc) for doc in input]
-
-
-class LocalFallbackCollection:
-    """
-    Pure-Python vector store fallback if Windows Application Control blocks
-    compiled DLLs inside chromadb/numpy on a local machine.
-    """
-    def __init__(self, embedder: SimpleTextEmbedding):
-        self.embedder = embedder
-        self.records: dict[str, dict] = {}
-
-    def upsert(self, ids: list[str], documents: list[str], metadatas: list[dict]):
-        for doc_id, doc, meta in zip(ids, documents, metadatas):
-            self.records[doc_id] = {
-                "document": doc,
-                "metadata": meta,
-                "embedding": self.embedder.embed_text(doc),
-            }
-
-    def count(self) -> int:
-        return len(self.records)
-
-    def query(self, query_texts: list[str], n_results: int = 2, where: dict | None = None) -> dict:
-        q_vec = self.embedder.embed_text(query_texts[0])
-        scored = []
-        for rec in self.records.values():
-            if where and not all(rec["metadata"].get(k) == v for k, v in where.items()):
-                continue
-            score = sum(a * b for a, b in zip(q_vec, rec["embedding"]))
-            scored.append((score, rec))
-        scored.sort(key=lambda item: item[0], reverse=True)
-        top = [item[1] for item in scored[:n_results]]
-        return {
-            "documents": [[item["document"] for item in top]],
-            "metadatas": [[item["metadata"] for item in top]],
-        }
-
-
-_embedder = SimpleTextEmbedding()
-
-try:
-    import chromadb
-    _client = chromadb.PersistentClient(path=CHROMA_PATH)
-    collection = _client.get_or_create_collection(
-        name="plantora_verified_guidelines",
-        embedding_function=_embedder,
-    )
-    BACKEND_ENGINE = "ChromaDB"
-except Exception:
-    # Graceful fallback when Windows blocks numpy/chromadb DLLs locally
-    collection = LocalFallbackCollection(_embedder)
-    BACKEND_ENGINE = "PurePythonFallback"
-
-
-# Verified agricultural guidelines grounded in ICAR & Indian State Agricultural University advisories.
 VERIFIED_DOCUMENTS = [
     # --- RICE ---
     {
-        "id": "rice_leaf_blast",
+        "id": "rice_blast",
         "crop": "rice",
         "condition": "Leaf Blast",
-        "source": "ICAR-National Rice Research Institute (NRRI), Cuttack – Rice Production & IPM Advisory",
+        "source": "ICAR-NRRI (National Rice Research Institute) & ANGRAU Crop Protection Guide",
+        "medicines": [
+            "Bio-control: Seed treatment and foliar spray with Pseudomonas fluorescens.",
+            "Approved Fungicides (ICAR / CIB&RC): Tricyclazole 75% WP, Isoprothiolane 40% EC, or Carbendazim 50% WP (confirm exact dosage with your local Agriculture Officer / KVK)."
+        ],
         "text": (
-            "Crop: Rice. Condition: Leaf Blast. "
-            "Symptoms: Spindle-shaped or diamond-shaped spots on leaves with grey or whitish centres and dark brown margins. "
-            "Precautions: Avoid excess nitrogenous (urea) fertilizer application, keep bunds free of collateral weed hosts, "
-            "and maintain proper plant spacing for air circulation. "
-            "Recommended Management: Follow balanced fertilization based on Soil Health Card recommendations, "
-            "remove and destroy severely infected plant debris, and consult the local Agriculture Officer or KVK before any treatment."
+            "Rice Leaf Blast (Magnaporthe oryzae): Spindle-shaped spots with grey centers and dark brown margins on leaves. "
+            "Precautions: Use resistant varieties, avoid excessive nitrogen fertilizer, and keep bunds weed-free. "
+            "Management: Drain excess water temporarily, use Pseudomonas fluorescens bio-agent, or apply ICAR-recommended generic fungicides like Tricyclazole 75% WP or Isoprothiolane 40% EC after consulting local KVK."
         ),
     },
     {
         "id": "rice_brown_spot",
         "crop": "rice",
         "condition": "Brown Spot",
-        "source": "ICAR-National Rice Research Institute (NRRI), Cuttack & TNAU Agritech Portal",
+        "source": "ICAR-NRRI & TNAU Agritech Portal",
+        "medicines": [
+            "Bio-control: Seed treatment with Pseudomonas fluorescens or Trichoderma viride.",
+            "Approved Fungicides (ICAR / CIB&RC): Mancozeb 75% WP or Propiconazole 25% EC (confirm exact dosage with your local Agriculture Officer / KVK)."
+        ],
         "text": (
-            "Crop: Rice. Condition: Brown Spot. "
-            "Symptoms: Small circular to oval dark brown spots scattered across the leaf blade, often surrounded by a yellow halo. "
-            "Precautions: Avoid water stress and nutrient deficiency (especially potassium and zinc), and use certified disease-free seeds. "
-            "Recommended Management: Improve soil fertility with organic manure and balanced nutrients as per Soil Health Card, "
-            "remove infected crop residues after harvest, and consult a local agricultural extension officer."
+            "Rice Brown Spot (Bipolaris oryzae): Oval dark-brown spots with yellow halos on leaves, often linked to potassium or nutrient deficiency. "
+            "Precautions: Use certified disease-free seeds and ensure balanced NPK and potash nutrition. "
+            "Management: Correct soil nutrient deficiency and apply ICAR-recommended Mancozeb 75% WP or Propiconazole 25% EC as advised by your local Agriculture Officer."
         ),
     },
     {
-        "id": "rice_bacterial_leaf_blight",
+        "id": "rice_blb",
         "crop": "rice",
         "condition": "Bacterial Leaf Blight",
-        "source": "ICAR-NRRI, Cuttack & ANGRAU (Acharya N. G. Ranga Agricultural University) Crop Advisory",
+        "source": "ICAR-IIRR (Indian Institute of Rice Research) & ANGRAU Advisory",
+        "medicines": [
+            "Approved Bactericides (ICAR / CIB&RC): Copper Hydroxide 77% WP or Copper Oxychloride 50% WP (avoid banned antibiotics; confirm dosage with local KVK)."
+        ],
         "text": (
-            "Crop: Rice. Condition: Bacterial Leaf Blight. "
-            "Symptoms: Water-soaked yellowish stripes starting from leaf tips or margins that gradually turn straw-yellow and dry out. "
-            "Precautions: Drain excess standing water from the field, avoid top-dressing nitrogen during disease appearance, "
-            "and prevent movement of irrigation water from infected to healthy plots. "
-            "Recommended Management: Keep field bunds clean, use tolerant varieties in future seasons, and seek guidance from a local KVK."
+            "Rice Bacterial Leaf Blight (Xanthomonas oryzae): Water-soaked yellow-to-straw stripes starting from leaf tips and margins with wavy edges. "
+            "Precautions: Avoid clipping seedling tips during transplanting, prevent field-to-field water flow, and stop nitrogen top-dressing immediately. "
+            "Management: Drain standing water for 3 to 4 days and apply ICAR-approved Copper Hydroxide 77% WP or Copper Oxychloride 50% WP after consulting local KVK."
         ),
     },
     {
         "id": "rice_healthy",
         "crop": "rice",
         "condition": "Healthy",
-        "source": "ICAR-National Rice Research Institute (NRRI), Cuttack",
+        "source": "ICAR-NRRI Good Agricultural Practices",
+        "medicines": [
+            "No chemical pesticide required. Optional preventive bio-spray: Pseudomonas fluorescens or Neem-based formulation if needed."
+        ],
         "text": (
-            "Crop: Rice. Condition: Healthy Leaf. "
-            "Symptoms: Uniform green leaf blade without spots, lesions, yellowing stripes, or wilting. "
-            "Precautions: Continue regular field scouting, maintain proper water levels, and avoid over-application of nitrogen. "
-            "Recommended Management: Follow Soil Health Card nutrient schedules and keep bunds weed-free to prevent pest buildup."
+            "Healthy Rice Leaf: Uniform green foliage without lesions, yellowing stripes, or fungal spots. "
+            "Precautions: Maintain proper plant spacing, balanced fertilizer application, and regular weekly field scouting. "
+            "Management: No chemical spray is needed; continue clean irrigation and weed management."
         ),
     },
 
@@ -145,48 +70,58 @@ VERIFIED_DOCUMENTS = [
         "id": "tomato_early_blight",
         "crop": "tomato",
         "condition": "Early Blight",
-        "source": "ICAR-Indian Institute of Horticultural Research (IIHR), Bengaluru",
+        "source": "ICAR-IIHR (Indian Institute of Horticultural Research) & ANGRAU",
+        "medicines": [
+            "Bio-control: Trichoderma viride soil application and Neem oil (Azadirachtin) preventive spray.",
+            "Approved Fungicides (ICAR / CIB&RC): Mancozeb 75% WP, Chlorothalonil 75% WP, or Azoxystrobin 23% SC (confirm dosage with local Agriculture Officer / KVK)."
+        ],
         "text": (
-            "Crop: Tomato. Condition: Early Blight. "
-            "Symptoms: Dark brown to black circular spots with concentric rings (target-board pattern) appearing first on older lower leaves, often with yellowing around spots. "
-            "Precautions: Avoid overhead watering to keep foliage dry, practice crop rotation with non-solanaceous crops, and stake plants for airflow. "
-            "Recommended Management: Prune and safely destroy infected lower leaves, use mulch to prevent soil splash, and consult a local horticulture officer."
+            "Tomato Early Blight (Alternaria solani): Dark brown concentric ring spots ('target board' pattern) starting on older lower leaves with surrounding yellowing. "
+            "Precautions: Practice 2-year crop rotation, stake plants for airflow, and water at the base instead of overhead. "
+            "Management: Prune affected lower leaves and spray ICAR-recommended Mancozeb 75% WP, Chlorothalonil 75% WP, or Azoxystrobin 23% SC under local KVK guidance."
         ),
     },
     {
         "id": "tomato_late_blight",
         "crop": "tomato",
         "condition": "Late Blight",
-        "source": "ICAR-IIHR, Bengaluru & TNAU Agritech Portal",
+        "source": "ICAR-IIHR & TNAU Horticultural Crop Protection Guide",
+        "medicines": [
+            "Approved Fungicides (ICAR / CIB&RC): Metalaxyl 8% + Mancozeb 64% WP, Cymoxanil 8% + Mancozeb 64% WP, or Copper Oxychloride 50% WP (confirm dosage with local KVK)."
+        ],
         "text": (
-            "Crop: Tomato. Condition: Late Blight. "
-            "Symptoms: Irregular pale green to dark brown water-soaked patches on leaves that rapidly enlarge in cool, humid weather, sometimes with white fuzzy growth underneath. "
-            "Precautions: Ensure good field drainage, avoid dense planting, and inspect plants closely after rain or heavy dew. "
-            "Recommended Management: Remove and destroy severely affected plants away from the field to slow spread, and contact a local agriculture officer immediately."
+            "Tomato Late Blight (Phytophthora infestans): Irregular water-soaked dark green to brown blotches on leaves, often with white downy growth underneath in cool humid weather. "
+            "Precautions: Ensure good field drainage, avoid late-evening irrigation, and remove infected debris promptly. "
+            "Management: Apply ICAR-approved Metalaxyl 8% + Mancozeb 64% WP or Cymoxanil 8% + Mancozeb 64% WP immediately after consulting your local Agriculture Officer."
         ),
     },
     {
         "id": "tomato_leaf_curl",
         "crop": "tomato",
         "condition": "Leaf Curl Virus",
-        "source": "ICAR-IIHR, Bengaluru – Integrated Pest Management Advisory",
+        "source": "ICAR-IIHR & ANGRAU Integrated Pest Management Guide",
+        "medicines": [
+            "Note: Viral infections have no direct chemical cure; medicines target the Whitefly carrier.",
+            "Vector Control (ICAR / CIB&RC): Neem oil (Azadirachtin 1500 ppm), Imidacloprid 17.8% SL, or Thiamethoxam 25% WG (confirm dosage with local KVK)."
+        ],
         "text": (
-            "Crop: Tomato. Condition: Tomato Leaf Curl Virus. "
-            "Symptoms: Upward curling and puckering of leaves, yellowing of leaf margins, and stunted plant growth; spread by whiteflies. "
-            "Precautions: Raise seedlings under insect-proof nylon nets and remove weed hosts around field borders. "
-            "Recommended Management: Uproot and destroy infected plants early, install yellow sticky traps to monitor whiteflies, and consult a local KVK."
+            "Tomato Leaf Curl Virus (ToLCV): Upward curling, puckering, and yellowing of young leaves with stunted plant growth, spread by whiteflies. "
+            "Precautions: Use virus-resistant hybrids, install yellow sticky traps, and keep nurseries covered with insect-proof net. "
+            "Management: Uproot and destroy early infected plants; control whitefly vectors using Neem oil (Azadirachtin), Imidacloprid 17.8% SL, or Thiamethoxam 25% WG as guided by KVK."
         ),
     },
     {
         "id": "tomato_healthy",
         "crop": "tomato",
         "condition": "Healthy",
-        "source": "ICAR-Indian Institute of Horticultural Research (IIHR), Bengaluru",
+        "source": "ICAR-IIHR Vegetable Production Guidelines",
+        "medicines": [
+            "No chemical pesticide needed. Install yellow sticky traps and use preventive Neem oil spray only if whiteflies/aphids appear."
+        ],
         "text": (
-            "Crop: Tomato. Condition: Healthy Leaf. "
-            "Symptoms: Vibrant green leaflets with no concentric spots, curling, or water-soaked lesions. "
-            "Precautions: Water at the base of plants, maintain staking and spacing, and inspect undersides of leaves weekly for whiteflies or aphids. "
-            "Recommended Management: Continue balanced nutrition and mulching to keep plants vigorous."
+            "Healthy Tomato Leaf: Deep green, well-expanded leaflets free from curling, concentric spots, or water-soaked lesions. "
+            "Precautions: Maintain staking, mulching, drip/base watering, and weekly inspection under leaves for whiteflies or aphids. "
+            "Management: No chemical treatment required; continue balanced nutrition."
         ),
     },
 
@@ -195,36 +130,42 @@ VERIFIED_DOCUMENTS = [
         "id": "potato_late_blight",
         "crop": "potato",
         "condition": "Late Blight",
-        "source": "ICAR-Central Potato Research Institute (CPRI), Shimla",
+        "source": "ICAR-CPRI (Central Potato Research Institute) Advisory",
+        "medicines": [
+            "Approved Fungicides (ICAR-CPRI / CIB&RC): Mancozeb 75% WP (preventive), Metalaxyl 8% + Mancozeb 64% WP, or Cymoxanil 8% + Mancozeb 64% WP (confirm dosage with local KVK)."
+        ],
         "text": (
-            "Crop: Potato. Condition: Late Blight. "
-            "Symptoms: Water-soaked dark brown to black lesions on leaf tips and margins, often with whitish fungal growth on the underside during humid weather. "
-            "Precautions: Use certified disease-free seed tubers, ensure proper earthing-up to protect tubers, and avoid excess irrigation during cloudy, humid days. "
-            "Recommended Management: Destroy volunteer potato plants and infected haulms, monitor weather advisories, and consult a local agriculture officer."
+            "Potato Late Blight (Phytophthora infestans): Water-soaked pale-to-dark brown patches on leaf tips and margins that spread rapidly during humid or cloudy weather. "
+            "Precautions: Plant certified disease-free seed tubers, do proper earthing-up, and avoid excess irrigation during cloudy days. "
+            "Management: Apply ICAR-CPRI recommended Mancozeb 75% WP or Metalaxyl 8% + Mancozeb 64% WP after consulting your local Agriculture Officer."
         ),
     },
     {
         "id": "potato_early_blight",
         "crop": "potato",
         "condition": "Early Blight",
-        "source": "ICAR-Central Potato Research Institute (CPRI), Shimla",
+        "source": "ICAR-CPRI & TNAU Crop Protection Manual",
+        "medicines": [
+            "Approved Fungicides (ICAR-CPRI / CIB&RC): Mancozeb 75% WP, Chlorothalonil 75% WP, or Propineb 70% WP (confirm dosage with local Agriculture Officer / KVK)."
+        ],
         "text": (
-            "Crop: Potato. Condition: Early Blight. "
-            "Symptoms: Small dark brown spots with concentric rings on older lower leaves that may cause premature leaf drop. "
-            "Precautions: Maintain adequate plant nutrition and irrigation to avoid crop stress, and rotate potato with cereal or legume crops. "
-            "Recommended Management: Remove infected crop debris after harvest and consult a local agricultural expert for stage-appropriate management."
+            "Potato Early Blight (Alternaria solani): Small dark brown spots with concentric rings on older lower leaves, causing premature leaf yellowing. "
+            "Precautions: Follow crop rotation, remove volunteer potato plants, and maintain adequate nitrogen and potassium levels. "
+            "Management: Spray ICAR-recommended Mancozeb 75% WP or Chlorothalonil 75% WP under local KVK guidance."
         ),
     },
     {
         "id": "potato_healthy",
         "crop": "potato",
         "condition": "Healthy",
-        "source": "ICAR-Central Potato Research Institute (CPRI), Shimla",
+        "source": "ICAR-CPRI Good Agricultural Practices",
+        "medicines": [
+            "No chemical pesticide required. Continue clean weeding, proper earthing-up, and regular monitoring."
+        ],
         "text": (
-            "Crop: Potato. Condition: Healthy Leaf. "
-            "Symptoms: Firm, uniform green foliage free from dark lesions, yellowing rings, or wilting. "
-            "Precautions: Maintain proper ridge earthing-up, avoid waterlogging, and scout regularly during cool, humid spells. "
-            "Recommended Management: Follow recommended balanced fertilization and clean field sanitation."
+            "Healthy Potato Leaf: Lush green compound leaves without dark concentric rings or water-soaked lesions. "
+            "Precautions: Maintain proper ridge earthing-up, weed control, and moisture monitoring. "
+            "Management: No chemical spray required."
         ),
     },
 
@@ -233,103 +174,90 @@ VERIFIED_DOCUMENTS = [
         "id": "chilli_leaf_curl",
         "crop": "chilli",
         "condition": "Leaf Curl Virus",
-        "source": "ICAR-IIHR, Bengaluru & ANGRAU Chilli IPM Advisory",
+        "source": "ICAR-IIHR & ANGRAU Chilli Pest & Disease Guide",
+        "medicines": [
+            "Note: Viral leaf curl has no direct cure; medicines control Thrips, Mites, and Whiteflies that spread the virus.",
+            "Vector Control (ICAR / ANGRAU / CIB&RC): Neem oil (Azadirachtin), Fipronil 5% SC (for thrips), Wettable Sulphur 80% WP or Spiromesifen 22.9% SC (for mites), or Imidacloprid 17.8% SL (for whiteflies)."
+        ],
         "text": (
-            "Crop: Chilli. Condition: Leaf Curl Virus. "
-            "Symptoms: Upward or downward curling of leaves, crinkling, puckering, reduced leaf size, and stunted growth; transmitted by thrips, mites, and whiteflies. "
-            "Precautions: Use healthy nursery seedlings raised under insect-proof nets and keep field borders free of weeds. "
-            "Recommended Management: Uproot and destroy severely affected plants, install yellow and blue sticky traps for vector monitoring, "
-            "and consult a local agriculture officer for safe vector management."
+            "Chilli Leaf Curl (Murda Complex – Thrips, Mites & Leaf Curl Virus): Upward or downward curling, crinkling, and narrowing of leaves with stunted growth. "
+            "Precautions: Use healthy seedlings, install blue and yellow sticky traps, and avoid continuous monocropping of chilli. "
+            "Management: Remove severely virus-affected plants; manage sucking pest vectors using Neem oil, Fipronil 5% SC (thrips), or Wettable Sulphur 80% WP (mites) as advised by local KVK."
         ),
     },
     {
         "id": "chilli_anthracnose",
         "crop": "chilli",
         "condition": "Anthracnose / Leaf Spot",
-        "source": "ICAR-IIHR, Bengaluru & TNAU Agritech Portal",
+        "source": "ICAR-IIHR & ANGRAU Chilli Crop Protection Guide",
+        "medicines": [
+            "Bio-control: Seed treatment with Trichoderma viride or Pseudomonas fluorescens.",
+            "Approved Fungicides (ICAR / ANGRAU / CIB&RC): Mancozeb 75% WP, Copper Oxychloride 50% WP, Carbendazim 12% + Mancozeb 63% WP, or Azoxystrobin 23% SC (confirm dosage with local KVK)."
+        ],
         "text": (
-            "Crop: Chilli. Condition: Anthracnose / Cercospora Leaf Spot. "
-            "Symptoms: Circular to irregular brown or greyish spots with dark margins on leaves, sometimes leading to leaf drop or die-back of twigs. "
-            "Precautions: Use disease-free seeds, ensure proper drainage, and avoid overhead irrigation that splashes spores. "
-            "Recommended Management: Remove and destroy infected plant parts, practice crop rotation, and consult a local KVK or horticulture officer."
+            "Chilli Anthracnose & Cercospora Leaf Spot: Circular or irregular spots with dark brown borders and light grey centers on leaves and pods, causing premature leaf drop. "
+            "Precautions: Use disease-free seeds, ensure proper drainage, and avoid overhead sprinkler irrigation. "
+            "Management: Remove infected plant parts and spray ICAR/ANGRAU recommended Mancozeb 75% WP, Copper Oxychloride 50% WP, or Carbendazim 12% + Mancozeb 63% WP after consulting local KVK."
         ),
     },
     {
         "id": "chilli_healthy",
         "crop": "chilli",
         "condition": "Healthy",
-        "source": "ICAR-IIHR, Bengaluru & ANGRAU",
+        "source": "ICAR-IIHR & ANGRAU Good Agricultural Practices",
+        "medicines": [
+            "No chemical pesticide needed. Use blue/yellow sticky traps and preventive Neem oil spray only if sucking pests appear."
+        ],
         "text": (
-            "Crop: Chilli. Condition: Healthy Leaf. "
-            "Symptoms: Smooth, green leaves with no curling, puckering, or necrotic spots. "
-            "Precautions: Monitor regularly for sucking pests (thrips, mites, whiteflies) using sticky traps and avoid waterlogging. "
-            "Recommended Management: Maintain balanced soil nutrition and clean field borders."
+            "Healthy Chilli Leaf: Smooth, glossy green leaves without curling, crinkling, or necrotic spots. "
+            "Precautions: Maintain good field drainage, balanced nutrition, and sticky traps for early pest detection. "
+            "Management: No chemical treatment needed."
         ),
     },
 ]
 
 
-def seed_knowledge_base() -> int:
+def retrieve_guideline(crop: str, disease_or_status: str) -> dict:
     """
-    Idempotently seeds the vector store with verified agricultural documents.
-    Uses upsert() with fixed IDs so restarts never create duplicate entries.
+    Retrieves verified ICAR / Agricultural University guidelines + approved generic medicines
+    matching the identified crop and condition.
     """
-    collection.upsert(
-        ids=[doc["id"] for doc in VERIFIED_DOCUMENTS],
-        documents=[doc["text"] for doc in VERIFIED_DOCUMENTS],
-        metadatas=[
-            {
-                "crop": doc["crop"],
-                "condition": doc["condition"],
-                "source": doc["source"],
-            }
-            for doc in VERIFIED_DOCUMENTS
-        ],
-    )
-    return collection.count()
+    crop_clean = crop.strip().lower()
+    query_clean = disease_or_status.strip().lower()
 
-
-# Auto-seed on startup
-seed_knowledge_base()
-
-
-def retrieve_guideline(crop: str, condition_query: str, n_results: int = 2) -> dict:
-    """
-    Retrieves verified agricultural guidelines filtered by crop.
-    Returns a dict with combined 'context' text and deduplicated 'sources' list.
-    """
-    crop_key = crop.lower().strip()
-    query_text = f"{crop_key} {condition_query}"
-
-    try:
-        results = collection.query(
-            query_texts=[query_text],
-            n_results=n_results,
-            where={"crop": crop_key},
-        )
-        documents = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-
-        if not documents:
-            return {
-                "context": "No verified agricultural document found for this specific condition.",
-                "sources": [],
-            }
-
-        combined_context = "\n\n".join(documents)
-        sources = list(dict.fromkeys(m.get("source", "Verified Agricultural Advisory") for m in metadatas))
-        return {"context": combined_context, "sources": sources}
-    except Exception:
+    crop_docs = [doc for doc in VERIFIED_DOCUMENTS if doc["crop"] == crop_clean]
+    if not crop_docs:
         return {
-            "context": "Unable to retrieve verified guidelines at this moment.",
+            "context": "No local document found for this crop. Advise farmer to consult local Agriculture Officer or KVK.",
+            "medicines": [],
             "sources": [],
         }
 
+    # Exact or partial condition match
+    matched = []
+    for doc in crop_docs:
+        cond = doc["condition"].lower()
+        if query_clean in cond or cond in query_clean or any(
+            word in cond for word in query_clean.split() if len(word) > 3
+        ):
+            matched.append(doc)
 
-if __name__ == "__main__":
-    count_first = seed_knowledge_base()
-    count_second = seed_knowledge_base()
-    print(f"Engine: {BACKEND_ENGINE}")
-    print(f"Document count after 1st seed: {count_first}")
-    print(f"Document count after 2nd seed (idempotency check): {count_second}")
-    assert count_first == count_second == len(VERIFIED_DOCUMENTS)
+    # Fallback to all verified docs for that crop if specific disease name is not in local KB
+    selected_docs = matched if matched else crop_docs
+    context_text = "\n\n".join(
+        f"[{doc['condition']} | Source: {doc['source']}]\n{doc['text']}\nApproved Medicines/Inputs: {'; '.join(doc.get('medicines', []))}"
+        for doc in selected_docs
+    )
+    medicines_list = []
+    for doc in selected_docs:
+        for med in doc.get("medicines", []):
+            if med not in medicines_list:
+                medicines_list.append(med)
+
+    sources = list(dict.fromkeys(doc["source"] for doc in selected_docs))
+
+    return {
+        "context": context_text,
+        "medicines": medicines_list,
+        "sources": sources,
+    }

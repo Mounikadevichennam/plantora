@@ -1,19 +1,39 @@
-import os
-import io
-import time
+"""
+PLANTORA Backend API (v4.3)
+---------------------------
+Multilingual Crop Health Screening & Agricultural Advisory Service.
+Features:
+- Provider-independent Vision AI failover (Primary Gemini -> Secondary Vision AI)
+- Grounded retrieval from verified ICAR, ANGRAU & CIB&RC agricultural advisories
+- Strict Guest-ID & Authenticated Bearer-Token data isolation in SQLite
+- Client-agnostic validation, deduplication, and custom 404 handling
+"""
+
 import hashlib
+import io
+import os
+import re
 import secrets
 import sqlite3
+import time
+from contextlib import contextmanager
 from datetime import datetime
-from fastapi import FastAPI, File, Form, UploadFile, Header
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
-from PIL import Image
-from backend.rag import retrieve_guideline, VERIFIED_DOCUMENTS
-from backend.ai_gateway import generate_resilient_json, get_ai_service_status
+from typing import Any
 
-app = FastAPI(title="PLANTORA API", version="4.1")
+from fastapi import FastAPI, File, Form, Header, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from PIL import Image
+from pydantic import BaseModel, Field
+
+from backend.ai_gateway import generate_resilient_json, get_ai_service_status
+from backend.rag import VERIFIED_DOCUMENTS, retrieve_guideline
+
+app = FastAPI(
+    title="PLANTORA API",
+    description="Multilingual Crop Health Screening & Verified Agricultural Advisory API",
+    version="4.3.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,19 +43,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# --- Application Constants ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "plantora.db")
 FRONTEND_PATH = os.path.join(BASE_DIR, "..", "frontend", "index.html")
-MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB limit
-SUPPORTED_CROPS = {"rice", "tomato", "potato", "chilli"}
 
-# Caches to speed up repeat queries and prevent duplicate requests during retries
-GUIDANCE_CACHE: dict[tuple, dict] = {}
-RECENT_REQUEST_CACHE: dict[str, tuple[float, dict]] = {}
+MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/jpg"}
+SUPPORTED_CROPS = {"rice", "tomato", "potato", "chilli"}
+GUEST_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{8,64}$")
+
+# --- In-Memory Caches ---
+GUIDANCE_CACHE: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+RECENT_REQUEST_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 REQUEST_DEDUP_TTL_SECONDS = 45
 
-# Localized messages in all 5 supported languages
-ERROR_MESSAGES = {
+# --- Localized System Messages ---
+ERROR_MESSAGES: dict[str, dict[str, str]] = {
     "invalid_leaf": {
         "English": "Invalid image! Please upload or capture a clear plant leaf photo.",
         "Telugu": "చెల్లుబాటు కాని ఫోటో! దయచేసి స్పష్టమైన పంట ఆకు ఫోటోను అప్‌లోడ్ చేయండి లేదా తీయండి.",
@@ -66,7 +90,7 @@ ERROR_MESSAGES = {
     },
 }
 
-INCONCLUSIVE_FALLBACK = {
+INCONCLUSIVE_FALLBACK: dict[str, dict[str, Any]] = {
     "English": {
         "status_label": "Inconclusive",
         "explanation": "The photo could not be clearly assessed. Please capture a sharp, close-up daylight photo of a Rice, Tomato, Potato, or Chilli leaf.",
@@ -115,20 +139,34 @@ INCONCLUSIVE_FALLBACK = {
 }
 
 
+# --- Request Schemas ---
 class SignupRequest(BaseModel):
-    name: str
-    identifier: str  # Phone number or Email
-    password: str
+    name: str = Field(..., min_length=2, max_length=80)
+    identifier: str = Field(..., min_length=4, max_length=120)
+    password: str = Field(..., min_length=4, max_length=128)
 
 
 class LoginRequest(BaseModel):
-    identifier: str
-    password: str
+    identifier: str = Field(..., min_length=4, max_length=120)
+    password: str = Field(..., min_length=4, max_length=128)
 
 
-def init_db():
-    """Creates users, sessions, and scans tables and safely migrates existing DBs."""
-    with sqlite3.connect(DB_PATH) as conn:
+# --- Database Management ---
+@contextmanager
+def get_db_connection():
+    """Provides a managed SQLite connection with row dictionary access."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    """Initializes SQLite schema and applies safe backward-compatible column migrations."""
+    with get_db_connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -149,6 +187,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER DEFAULT NULL,
+                guest_id TEXT DEFAULT NULL,
                 crop TEXT NOT NULL,
                 disease TEXT NOT NULL,
                 filename TEXT NOT NULL,
@@ -156,53 +195,64 @@ def init_db():
                 timestamp TEXT NOT NULL
             )
         """)
-        # Safe migration if scans table already existed before user_id was added
-        cols = [row[1] for row in conn.execute("PRAGMA table_info(scans)").fetchall()]
-        if "user_id" not in cols:
+        existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scans)").fetchall()}
+        if "user_id" not in existing_cols:
             conn.execute("ALTER TABLE scans ADD COLUMN user_id INTEGER DEFAULT NULL")
+        if "guest_id" not in existing_cols:
+            conn.execute("ALTER TABLE scans ADD COLUMN guest_id TEXT DEFAULT NULL")
 
 
 init_db()
 
 
+# --- Security & Identity Helpers ---
 def hash_password(password: str, salt: str | None = None) -> str:
+    """Hashes a password using PBKDF2-HMAC-SHA256 with a cryptographic salt."""
     salt_val = salt or secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_val.encode("utf-8"), 100_000)
-    return f"{salt_val}${dk.hex()}"
+    derived_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_val.encode("utf-8"), 100_000)
+    return f"{salt_val}${derived_key.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
+    """Verifies a plaintext password against a salted PBKDF2 hash in constant time."""
     try:
         salt_val, _ = stored_hash.split("$", 1)
         return secrets.compare_digest(hash_password(password, salt_val), stored_hash)
-    except Exception:
+    except ValueError:
         return False
 
 
-def get_current_user(authorization: str | None) -> dict | None:
-    """Returns logged-in user dict from Bearer token, or None if Guest."""
-    if not authorization or not authorization.startswith("Bearer "):
-        return None
-    token = authorization.split(" ", 1)[1].strip()
-    if not token:
-        return None
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            """
-            SELECT u.id, u.name, u.identifier
-            FROM sessions s
-            JOIN users u ON s.user_id = u.id
-            WHERE s.token = ?
-            """,
-            (token,),
-        ).fetchone()
-    if not row:
-        return None
-    return {"id": row[0], "name": row[1], "identifier": row[2]}
+def resolve_caller_identity(authorization: str | None, x_guest_id: str | None) -> tuple[dict[str, Any] | None, str | None]:
+    """
+    Resolves caller identity for strict scan history isolation.
+    Returns (authenticated_user_dict, sanitized_guest_id).
+    """
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        if token:
+            with get_db_connection() as conn:
+                row = conn.execute(
+                    """
+                    SELECT u.id, u.name, u.identifier
+                    FROM sessions s
+                    JOIN users u ON s.user_id = u.id
+                    WHERE s.token = ?
+                    """,
+                    (token,),
+                ).fetchone()
+            if row:
+                return {"id": row["id"], "name": row["name"], "identifier": row["identifier"]}, None
+
+    if x_guest_id:
+        cleaned_guest = x_guest_id.strip()
+        if GUEST_ID_PATTERN.match(cleaned_guest):
+            return None, cleaned_guest
+
+    return None, None
 
 
 def is_valid_image_file(image_bytes: bytes) -> bool:
-    """Verifies that uploaded bytes open as a valid image."""
+    """Verifies that uploaded bytes represent a valid, non-corrupted image."""
     try:
         with Image.open(io.BytesIO(image_bytes)) as img:
             img.verify()
@@ -211,8 +261,9 @@ def is_valid_image_file(image_bytes: bytes) -> bool:
         return False
 
 
-def analyze_leaf_with_vision(image_bytes: bytes, mime_type: str, selected_crop: str) -> tuple[dict, str]:
-    """Screens the leaf image using the resilient AI gateway."""
+# --- AI Vision & Grounded Advisory Helpers ---
+def analyze_leaf_with_vision(image_bytes: bytes, mime_type: str, selected_crop: str) -> tuple[dict[str, Any], str]:
+    """Performs preliminary visual screening of a leaf photo via the resilient AI gateway."""
     vision_prompt = f"""
 You are a careful agricultural image screening assistant for Indian farmers.
 The farmer selected crop: "{selected_crop}".
@@ -245,11 +296,11 @@ def generate_farmer_guidance(
     crop: str,
     health_status: str,
     disease_name: str,
-    visual_observations: list,
+    visual_observations: list[str],
     rag_context: str,
     language: str,
-) -> dict:
-    """Generates regional-language farmer guidance strictly grounded in retrieved ICAR/SAU documents."""
+) -> dict[str, Any]:
+    """Generates localized guidance and ICAR-approved generic inputs grounded in verified docs."""
     cache_key = (crop.lower(), health_status, disease_name.lower(), language)
     if cache_key in GUIDANCE_CACHE:
         return GUIDANCE_CACHE[cache_key]
@@ -266,19 +317,21 @@ VERIFIED AGRICULTURAL DOCUMENT (USE ONLY THIS INFORMATION):
 {rag_context}
 
 STRICT SAFETY RULES:
-1. Base your response strictly on the VERIFIED AGRICULTURAL DOCUMENT above. Do NOT invent unverified advice.
-2. Write ALL text values strictly in simple, farmer-friendly {language}.
-3. NEVER invent specific chemical pesticide brand names or chemical dosages.
-4. Clearly treat any disease mention as a preliminary visual possibility, NOT a confirmed lab diagnosis.
-5. Return ONLY valid JSON with these exact keys:
+1. Base your response strictly on the VERIFIED AGRICULTURAL DOCUMENT above. Do NOT invent unverified chemicals.
+2. Write ALL explanations in simple, farmer-friendly {language}.
+3. For "medicines": Translate the bio-control and approved generic active-ingredient pesticides/fungicides from the VERIFIED AGRICULTURAL DOCUMENT into {language}, while keeping the exact generic chemical name in English inside parentheses (for example: "ట్రైసైక్లాజోల్ 75% WP (Tricyclazole 75% WP)") so the farmer can easily show it at an agricultural input store.
+4. NEVER promote commercial company brand names and NEVER invent specific numerical dosages (always remind the farmer to confirm exact dosage with their local Agriculture Officer or KVK).
+5. Clearly treat any disease mention as a preliminary visual possibility, NOT a confirmed lab diagnosis.
+6. Return ONLY valid JSON with these exact keys:
 {{
   "status_label": "Translated label for {health_status}",
   "disease_label": "Translated name of {disease_name} (or Healthy Leaf if Healthy)",
   "explanation": "2 simple sentences explaining the visual finding in {language}",
   "symptoms": ["symptom 1", "symptom 2"],
   "precautions": ["precaution 1", "precaution 2", "precaution 3"],
-  "solutions": ["recommended practice 1", "recommended practice 2", "recommended practice 3"],
-  "disclaimer": "Clear agricultural disclaimer advising consultation with a local Agriculture Officer or KVK before applying any treatment"
+  "solutions": ["recommended field practice 1", "recommended field practice 2"],
+  "medicines": ["Bio-control option in {language}", "Approved generic medicine with (English Chemical Name) and KVK dosage note"],
+  "disclaimer": "Clear agricultural disclaimer advising consultation with a local Agriculture Officer or KVK for lab confirmation and exact dosage before applying any pesticide"
 }}
 """
     parsed, _ = generate_resilient_json(prompt)
@@ -286,8 +339,8 @@ STRICT SAFETY RULES:
     return parsed
 
 
-def build_inconclusive_response(crop_label: str, reason: str, language: str, provider_used: str) -> dict:
-    """Builds a polite Inconclusive response without guessing any disease."""
+def build_inconclusive_response(crop_label: str, reason: str, language: str, provider_used: str) -> dict[str, Any]:
+    """Builds a safe Inconclusive response without guessing any disease or chemical."""
     lang_key = language if language in INCONCLUSIVE_FALLBACK else "English"
     fallback_data = INCONCLUSIVE_FALLBACK[lang_key]
 
@@ -298,7 +351,7 @@ Reason analysis is inconclusive: {reason}
 Target Language: {language}
 
 Write a polite, clear response strictly in {language} explaining why a clear result could not be given and asking the farmer to upload or capture a clear, close-up daylight photo of a Rice, Tomato, Potato, or Chilli leaf.
-Do NOT guess any disease. Do NOT invent treatments.
+Do NOT guess any disease. Do NOT suggest any pesticides or treatments.
 Return ONLY valid JSON:
 {{
   "status_label": "Translated label for Inconclusive",
@@ -324,19 +377,82 @@ Return ONLY valid JSON:
         "symptoms": [],
         "precautions": data.get("precautions", fallback_data["precautions"]),
         "solutions": [],
+        "medicines": [],
         "sources": [],
         "disclaimer": data.get("disclaimer", fallback_data["disclaimer"]),
         "provider_used": provider_used,
     }
 
 
+# --- Custom 404 Handler ---
+@app.exception_handler(404)
+async def custom_404_handler(request: Request, exc: Exception):
+    """Returns clean JSON for unknown API paths and a branded HTML page for browser navigation."""
+    if request.headers.get("accept", "").startswith("application/json"):
+        return JSONResponse(status_code=404, content={"status": "error", "error": "Requested resource not found."})
+
+    html_404 = """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>404 – Page Not Found | PLANTORA</title>
+      <style>
+        body { font-family: system-ui, sans-serif; background: #f4f7f5; color: #1f2933; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; }
+        .box { background: #fff; padding: 32px 24px; border-radius: 14px; max-width: 420px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+        h1 { color: #1b6b3a; margin-bottom: 8px; }
+        p { color: #52606d; margin-bottom: 20px; }
+        a { display: inline-block; background: #1b6b3a; color: #fff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; }
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <h1>🌿 404 – Page Not Found</h1>
+        <p>The page you are looking for does not exist on PLANTORA.</p>
+        <a href="/">Go Back to Leaf Scanner</a>
+      </div>
+    </body>
+    </html>
+    """
+    return HTMLResponse(status_code=404, content=html_404)
+
+
+# --- Frontend & Health Endpoints ---
 @app.get("/")
 def serve_frontend():
     return FileResponse(FRONTEND_PATH)
 
 
-# --- Optional Authentication Endpoints (Guest mode works without these) ---
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "service": "PLANTORA", "version": "4.3.0"}
 
+
+@app.get("/ai-status")
+def ai_status_endpoint(language: str = "English"):
+    return {"status": "success", **get_ai_service_status(language)}
+
+
+@app.get("/crop-guide")
+def offline_crop_guide(crop: str = ""):
+    crop_filter = crop.strip().lower()
+    guides = [
+        {
+            "id": doc["id"],
+            "crop": doc["crop"].capitalize(),
+            "condition": doc["condition"],
+            "source": doc["source"],
+            "medicines": doc.get("medicines", []),
+            "details": doc["text"],
+        }
+        for doc in VERIFIED_DOCUMENTS
+        if not crop_filter or doc["crop"] == crop_filter
+    ]
+    return {"status": "success", "count": len(guides), "guides": guides}
+
+
+# --- Authentication Endpoints ---
 @app.post("/auth/signup")
 def signup_user(payload: SignupRequest):
     name = payload.name.strip()
@@ -354,7 +470,7 @@ def signup_user(payload: SignupRequest):
     token = secrets.token_urlsafe(24)
 
     try:
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             cursor = conn.execute(
                 "INSERT INTO users (name, identifier, password_hash, created_at) VALUES (?, ?, ?, ?)",
                 (name, identifier, pwd_hash, now_str),
@@ -381,13 +497,13 @@ def login_user(payload: LoginRequest):
     identifier = payload.identifier.strip().lower()
     password = payload.password.strip()
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         row = conn.execute(
             "SELECT id, name, identifier, password_hash FROM users WHERE identifier = ?",
             (identifier,),
         ).fetchone()
 
-        if not row or not verify_password(password, row[3]):
+        if not row or not verify_password(password, row["password_hash"]):
             return JSONResponse(
                 status_code=401,
                 content={"status": "error", "error": "Invalid phone/email or password."},
@@ -397,13 +513,13 @@ def login_user(payload: LoginRequest):
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn.execute(
             "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
-            (token, row[0], now_str),
+            (token, row["id"], now_str),
         )
 
     return {
         "status": "success",
         "token": token,
-        "user": {"id": row[0], "name": row[1], "identifier": row[2]},
+        "user": {"id": row["id"], "name": row["name"], "identifier": row["identifier"]},
     }
 
 
@@ -411,33 +527,12 @@ def login_user(payload: LoginRequest):
 def logout_user(authorization: str | None = Header(default=None)):
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ", 1)[1].strip()
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
     return {"status": "success"}
 
 
-@app.get("/ai-status")
-def ai_status_endpoint(language: str = "English"):
-    return {"status": "success", **get_ai_service_status(language)}
-
-
-@app.get("/crop-guide")
-def offline_crop_guide(crop: str = ""):
-    crop_filter = crop.strip().lower()
-    guides = []
-    for doc in VERIFIED_DOCUMENTS:
-        if crop_filter and doc["crop"] != crop_filter:
-            continue
-        guides.append({
-            "id": doc["id"],
-            "crop": doc["crop"].capitalize(),
-            "condition": doc["condition"],
-            "source": doc["source"],
-            "details": doc["text"],
-        })
-    return {"status": "success", "count": len(guides), "guides": guides}
-
-
+# --- Leaf Screening & Private History Endpoints ---
 @app.post("/predict")
 async def predict_disease(
     crop: str = Form(...),
@@ -445,8 +540,9 @@ async def predict_disease(
     request_id: str = Form(""),
     image: UploadFile = File(...),
     authorization: str | None = Header(default=None),
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
 ):
-    if image.content_type not in ["image/jpeg", "image/png", "image/jpg"]:
+    if image.content_type not in ALLOWED_MIME_TYPES:
         msg = ERROR_MESSAGES["invalid_type"].get(language, ERROR_MESSAGES["invalid_type"]["English"])
         return JSONResponse(status_code=400, content={"status": "error", "error": msg})
 
@@ -459,11 +555,13 @@ async def predict_disease(
         msg = ERROR_MESSAGES["invalid_leaf"].get(language, ERROR_MESSAGES["invalid_leaf"]["English"])
         return JSONResponse(status_code=400, content={"status": "error", "error": msg})
 
-    current_user = get_current_user(authorization)
+    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
     user_id = current_user["id"] if current_user else None
 
     img_hash = hashlib.sha256(image_bytes).hexdigest()[:16]
-    dedup_key = request_id.strip() or f"{user_id}:{img_hash}:{crop.strip().lower()}:{language}"
+    owner_scope = f"u:{user_id}" if user_id else f"g:{guest_id or 'anon'}"
+    dedup_key = request_id.strip() or f"{owner_scope}:{img_hash}:{crop.strip().lower()}:{language}"
+
     now = time.time()
     if dedup_key in RECENT_REQUEST_CACHE:
         cached_time, cached_payload = RECENT_REQUEST_CACHE[dedup_key]
@@ -498,12 +596,13 @@ async def predict_disease(
             )
             inconclusive_payload = build_inconclusive_response(crop_display, reason, language, provider_used)
 
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            with sqlite3.connect(DB_PATH) as conn:
-                conn.execute(
-                    "INSERT INTO scans (user_id, crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
-                    (user_id, crop_display, "Inconclusive", image.filename or "leaf.jpg", "Pending", timestamp),
-                )
+            if user_id or guest_id:
+                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                with get_db_connection() as conn:
+                    conn.execute(
+                        "INSERT INTO scans (user_id, guest_id, crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (user_id, guest_id, crop_display, "Inconclusive", image.filename or "leaf.jpg", "Pending", timestamp),
+                    )
             RECENT_REQUEST_CACHE[dedup_key] = (time.time(), inconclusive_payload)
             return inconclusive_payload
 
@@ -528,6 +627,7 @@ async def predict_disease(
                 "symptoms": visual_observations,
                 "precautions": [],
                 "solutions": [],
+                "medicines": rag_data.get("medicines", []),
                 "disclaimer": "Preliminary visual screening only. Please consult your local Agriculture Officer or KVK.",
             }
 
@@ -538,12 +638,13 @@ async def predict_disease(
         )
         db_disease_entry = "Healthy" if health_status == "Healthy" else f"{disease_name} (Possible)"
 
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute(
-                "INSERT INTO scans (user_id, crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
-                (user_id, identified_crop, db_disease_entry, image.filename or "leaf.jpg", "Pending", timestamp),
-            )
+        if user_id or guest_id:
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            with get_db_connection() as conn:
+                conn.execute(
+                    "INSERT INTO scans (user_id, guest_id, crop, disease, filename, status, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (user_id, guest_id, identified_crop, db_disease_entry, image.filename or "leaf.jpg", "Pending", timestamp),
+                )
 
         response_payload = {
             "status": "success",
@@ -557,6 +658,7 @@ async def predict_disease(
             "symptoms": guidance.get("symptoms", visual_observations),
             "precautions": guidance.get("precautions", []),
             "solutions": guidance.get("solutions", []),
+            "medicines": guidance.get("medicines", rag_data.get("medicines", [])),
             "sources": rag_data["sources"],
             "disclaimer": guidance.get("disclaimer", ""),
             "provider_used": provider_used,
@@ -570,39 +672,52 @@ async def predict_disease(
 
 
 @app.get("/history")
-def get_history(authorization: str | None = Header(default=None)):
-    current_user = get_current_user(authorization)
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
+def get_history(
+    authorization: str | None = Header(default=None),
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
+):
+    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+    with get_db_connection() as conn:
         if current_user:
             rows = conn.execute(
                 "SELECT id, crop, disease, status, timestamp FROM scans WHERE user_id = ? ORDER BY id DESC LIMIT 10",
                 (current_user["id"],),
             ).fetchall()
-        else:
+        elif guest_id:
             rows = conn.execute(
-                "SELECT id, crop, disease, status, timestamp FROM scans WHERE user_id IS NULL ORDER BY id DESC LIMIT 10"
+                "SELECT id, crop, disease, status, timestamp FROM scans WHERE user_id IS NULL AND guest_id = ? ORDER BY id DESC LIMIT 10",
+                (guest_id,),
             ).fetchall()
+        else:
+            rows = []
     return {"status": "success", "history": [dict(row) for row in rows]}
 
 
 @app.put("/history/{scan_id}")
-def mark_treated(scan_id: int, authorization: str | None = Header(default=None)):
-    current_user = get_current_user(authorization)
-    with sqlite3.connect(DB_PATH) as conn:
+def mark_treated(
+    scan_id: int,
+    authorization: str | None = Header(default=None),
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
+):
+    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+    with get_db_connection() as conn:
         if current_user:
             conn.execute("UPDATE scans SET status = 'Treated' WHERE id = ? AND user_id = ?", (scan_id, current_user["id"]))
-        else:
-            conn.execute("UPDATE scans SET status = 'Treated' WHERE id = ? AND user_id IS NULL", (scan_id,))
+        elif guest_id:
+            conn.execute("UPDATE scans SET status = 'Treated' WHERE id = ? AND user_id IS NULL AND guest_id = ?", (scan_id, guest_id))
     return {"status": "success", "message": "Scan marked as Treated"}
 
 
 @app.delete("/history/{scan_id}")
-def delete_scan(scan_id: int, authorization: str | None = Header(default=None)):
-    current_user = get_current_user(authorization)
-    with sqlite3.connect(DB_PATH) as conn:
+def delete_scan(
+    scan_id: int,
+    authorization: str | None = Header(default=None),
+    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
+):
+    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+    with get_db_connection() as conn:
         if current_user:
             conn.execute("DELETE FROM scans WHERE id = ? AND user_id = ?", (scan_id, current_user["id"]))
-        else:
-            conn.execute("DELETE FROM scans WHERE id = ? AND user_id IS NULL", (scan_id,))
+        elif guest_id:
+            conn.execute("DELETE FROM scans WHERE id = ? AND user_id IS NULL AND guest_id = ?", (scan_id, guest_id))
     return {"status": "success", "message": "Scan deleted"}
