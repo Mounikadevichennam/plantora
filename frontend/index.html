@@ -111,7 +111,6 @@
     .btn-treat { background: #d1fae5; color: #065f46; }
     .btn-del { background: #fee2e2; color: #991b1b; }
 
-    /* Footer */
     footer {
       max-width: 920px;
       margin: 24px auto 0;
@@ -128,7 +127,6 @@
     .footer-links { display: flex; gap: 14px; }
     .footer-links button { background: none; border: none; color: var(--primary-dark); font-weight: 600; font-size: 0.84rem; cursor: pointer; text-decoration: underline; }
 
-    /* Full-Screen Sunlit Green Paddy Field Background for Step 1 & Step 2 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -200,10 +198,10 @@
     <div class="modal-card">
       <span class="step-badge">Step 1 of 2</span>
       <h2>🌱 Welcome to PLANTORA</h2>
-      <p>Start immediately as a private Guest, or Login / Sign Up to sync your scan history across devices.</p>
+      <p>Start immediately as a Guest, or Login / Sign Up to sync your scan history across devices.</p>
 
       <button type="button" class="guest-hero-btn" onclick="continueAsGuest()">
-         Continue as Guest
+        🚀 Continue as Guest
       </button>
 
       <div id="savedUserWrap" style="display:none; margin-bottom:14px;">
@@ -300,10 +298,10 @@
       <div class="form-group">
         <label for="cropSelect" id="uiCropLabel">1. Select Crop (Optional – AI also auto-detects):</label>
         <select id="cropSelect" class="crop-select">
-          <option value="Rice">Rice (వరి / धान)</option>
-          <option value="Tomato">Tomato (టమోటా / टमाटर)</option>
-          <option value="Potato">Potato (బంగాళాదుంప / आलू)</option>
-          <option value="Chilli">Chilli (మిరప / मिर्च)</option>
+          <option id="optRice" value="Rice">Rice (వరి / धान)</option>
+          <option id="optTomato" value="Tomato">Tomato (టమోటా / टमाटर)</option>
+          <option id="optPotato" value="Potato">Potato (బంగాళాదుంప / आलू)</option>
+          <option id="optChilli" value="Chilli">Chilli (మిరప / मिर्च)</option>
         </select>
       </div>
 
@@ -433,6 +431,7 @@
         userHistory: "Account History:",
         scanTitle: "📸 Leaf Health Screening",
         cropLabel: "1. Select Crop (Optional – AI also auto-detects):",
+        crops: { Rice: "Rice", Tomato: "Tomato", Potato: "Potato", Chilli: "Chilli" },
         photoLabel: "2. Upload or Capture Leaf Photo:",
         uploadBtn: "Upload Leaf Photo",
         cameraBtn: "Take Live Photo",
@@ -469,6 +468,7 @@
         userHistory: "ఖాతా హిస్టరీ:",
         scanTitle: "📸 ఆకు ఆరోగ్య పరీక్ష",
         cropLabel: "1. పంటను ఎంచుకోండి (AI స్వయంగా కూడా గుర్తిస్తుంది):",
+        crops: { Rice: "వరి (Rice)", Tomato: "టమోటా (Tomato)", Potato: "బంగాళాదుంప (Potato)", Chilli: "మిరప (Chilli)" },
         photoLabel: "2. ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా తీయండి:",
         uploadBtn: "ఫోటో అప్‌లోడ్ చేయండి",
         cameraBtn: "కెమెరాతో ఫోటో తీయండి",
@@ -505,6 +505,7 @@
         userHistory: "खाता इतिहास:",
         scanTitle: "📸 पत्ते की स्वास्थ्य जांच",
         cropLabel: "1. फसल चुनें (AI अपने आप भी पहचान लेता है):",
+        crops: { Rice: "धान (Rice)", Tomato: "टमाटर (Tomato)", Potato: "आलू (Potato)", Chilli: "मिर्च (Chilli)" },
         photoLabel: "2. पत्ते की फोटो अपलोड करें या खींचें:",
         uploadBtn: "फोटो अपलोड करें",
         cameraBtn: "कैमरे से फोटो लें",
@@ -541,6 +542,7 @@
         userHistory: "கணக்கு வரலாறு:",
         scanTitle: "📸 இலை ஆரோக்கிய பரிசோதனை",
         cropLabel: "1. பயிரைத் தேர்ந்தெடுக்கவும் (AI தானாகவும் கண்டறியும்):",
+        crops: { Rice: "நெல் (Rice)", Tomato: "தக்காளி (Tomato)", Potato: "உருளைக்கிழங்கு (Potato)", Chilli: "மிளகாய் (Chilli)" },
         photoLabel: "2. இலை புகைப்படத்தைப் பதிவேற்றவும் அல்லது எடுக்கவும்:",
         uploadBtn: "புகைப்படம் பதிவேற்று",
         cameraBtn: "நேரடி புகைப்படம் எடு",
@@ -577,6 +579,7 @@
         userHistory: "ಖಾತೆ ಇತಿಹಾಸ:",
         scanTitle: "📸 ಎಲೆ ಆರೋಗ್ಯ ತಪಾಸಣೆ",
         cropLabel: "1. ಬೆಳೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ (AI ಸ್ವಯಂಚಾಲಿತವಾಗಿಯೂ ಗುರುತಿಸುತ್ತದೆ):",
+        crops: { Rice: "ಭತ್ತ (Rice)", Tomato: "ಟೊಮೆಟೊ (Tomato)", Potato: "ಆಲೂಗಡ್ಡೆ (Potato)", Chilli: "ಮೆಣಸಿನಕಾಯಿ (Chilli)" },
         photoLabel: "2. ಎಲೆಯ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ತೆಗೆಯಿರಿ:",
         uploadBtn: "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
         cameraBtn: "ಲೈವ್ ಫೋಟೋ ತೆಗೆಯಿರಿ",
@@ -792,6 +795,10 @@
       document.getElementById("uiLangLabel").textContent = t.langLabel;
       document.getElementById("uiScanTitle").textContent = t.scanTitle;
       document.getElementById("uiCropLabel").textContent = t.cropLabel;
+      document.getElementById("optRice").textContent = t.crops.Rice;
+      document.getElementById("optTomato").textContent = t.crops.Tomato;
+      document.getElementById("optPotato").textContent = t.crops.Potato;
+      document.getElementById("optChilli").textContent = t.crops.Chilli;
       document.getElementById("uiPhotoLabel").textContent = t.photoLabel;
       document.getElementById("uiUploadBtn").textContent = t.uploadBtn;
       document.getElementById("uiCameraBtn").textContent = t.cameraBtn;
@@ -811,8 +818,17 @@
       document.getElementById("thDate").textContent = t.thDate;
       document.getElementById("thActions").textContent = t.thActions;
 
+      // Refresh request ID so backend never serves old-language cached response
+      currentRequestId = generateRequestId();
+
       updateAuthUI();
       loadHistory();
+
+      // If a result card is already open, automatically re-translate it into the new language
+      const resultCard = document.getElementById("resultCard");
+      if (compressedImageBlob && resultCard && resultCard.style.display === "block") {
+        analyzeCrop();
+      }
     }
 
     function showToast(msg, type = "error") {
@@ -1060,7 +1076,6 @@
       loadHistory();
     }
 
-    // Initialize guest identifier and saved session state
     getOrCreateGuestId();
     if (currentUser && authToken) {
       document.getElementById("savedUserWrap").style.display = "block";
