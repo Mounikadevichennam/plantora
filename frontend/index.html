@@ -629,6 +629,7 @@
     let currentRequestId = "";
     let cameraStream = null;
     let activeAbortController = null;
+    let lastResultData = null;
 
     function getOrCreateGuestId() {
       let gid = localStorage.getItem("plantora_guest_id");
@@ -818,16 +819,33 @@
       document.getElementById("thDate").textContent = t.thDate;
       document.getElementById("thActions").textContent = t.thActions;
 
-      // Refresh request ID so backend never serves old-language cached response
       currentRequestId = generateRequestId();
-
       updateAuthUI();
       loadHistory();
 
-      // If a result card is already open, automatically re-translate it into the new language
       const resultCard = document.getElementById("resultCard");
-      if (compressedImageBlob && resultCard && resultCard.style.display === "block") {
-        analyzeCrop();
+      if (lastResultData && resultCard && resultCard.style.display === "block" && lastResultData.language !== currentLanguage) {
+        translateDisplayedResult(currentLanguage);
+      }
+    }
+
+    async function translateDisplayedResult(targetLang) {
+      const loader = document.getElementById("loader");
+      loader.style.display = "flex";
+      try {
+        const res = await fetch("/translate-result", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getRequestHeaders() },
+          body: JSON.stringify({ target_language: targetLang, result_data: lastResultData })
+        });
+        if (res.ok) {
+          const translatedData = await res.json();
+          renderResultCard(translatedData);
+        }
+      } catch (err) {
+        // Keep existing card if offline
+      } finally {
+        loader.style.display = "none";
       }
     }
 
@@ -983,6 +1001,7 @@
     }
 
     function renderResultCard(data) {
+      lastResultData = data;
       const t = UI_TEXT[currentLanguage];
       const card = document.getElementById("resultCard");
 
