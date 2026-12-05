@@ -230,7 +230,7 @@
         </div>
         <div>
           <label for="authPassInput" style="font-size:0.86rem;font-weight:600;display:block;margin-bottom:4px;">Password</label>
-          <input type="password" id="authPassInput" class="text-input" placeholder="Min 4 characters" />
+          <input type="password" id="authPassInput" class="text-input" placeholder="Min 8 characters" />
         </div>
       </div>
 
@@ -742,6 +742,11 @@
       const name = document.getElementById("authNameInput").value.trim();
       const identifier = document.getElementById("authIdInput").value.trim();
       const password = document.getElementById("authPassInput").value.trim();
+      if (password.length < 8) {
+        errBox.textContent = "Password must be at least 8 characters.";
+        errBox.style.display = "block";
+        return;
+      }
 
       const endpoint = authMode === "signup" ? "/auth/signup" : "/auth/login";
       const bodyPayload = authMode === "signup" ? { name, identifier, password } : { identifier, password };

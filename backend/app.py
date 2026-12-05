@@ -152,12 +152,12 @@ INCONCLUSIVE_FALLBACK: dict[str, dict[str, Any]] = {
 class SignupRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=80)
     identifier: str = Field(..., min_length=4, max_length=120)
-    password: str = Field(..., min_length=4, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(..., min_length=4, max_length=120)
-    password: str = Field(..., min_length=4, max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 class TranslateResultRequest(BaseModel):
@@ -505,10 +505,10 @@ def signup_user(payload: SignupRequest):
     identifier = payload.identifier.strip().lower()
     password = payload.password.strip()
 
-    if len(name) < 2 or len(identifier) < 4 or len(password) < 4:
+    if len(name) < 2 or len(identifier) < 4 or len(password) < 8:
         return JSONResponse(
             status_code=400,
-            content={"status": "error", "error": "Please enter valid name, phone/email, and password (min 4 chars)."},
+            content={"status": "error", "error": "Please enter valid name, phone/email, and password (min 8 chars)."},
         )
 
     pwd_hash = hash_password(password)
