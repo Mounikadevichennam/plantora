@@ -1,12 +1,12 @@
 """
-PLANTORA Backend API (v4.4)
+PLANTORA Backend API (v4.5)
 ---------------------------
 Multilingual Crop Health Screening & Agricultural Advisory Service.
 Features:
 - Provider-independent Vision AI failover (Primary Gemini -> Secondary Vision AI)
 - Strict native-script enforcement & instant result translation across 5 languages
 - Grounded retrieval from verified ICAR, ANGRAU & CIB&RC agricultural advisories
-- Strict Guest-ID & Authenticated Bearer-Token data isolation in SQLite
+- Case-insensitive X-Guest-Id & Authenticated Bearer-Token data isolation in SQLite
 """
 
 import hashlib
@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 
-from fastapi import FastAPI, File, Form, Header, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from PIL import Image
@@ -33,7 +33,7 @@ from backend.rag import VERIFIED_DOCUMENTS, retrieve_guideline
 app = FastAPI(
     title="PLANTORA API",
     description="Multilingual Crop Health Screening & Verified Agricultural Advisory API",
-    version="4.4.0",
+    version="4.5.0",
 )
 
 app.add_middleware(
@@ -52,7 +52,7 @@ FRONTEND_PATH = os.path.join(BASE_DIR, "..", "frontend", "index.html")
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/jpg"}
 SUPPORTED_CROPS = {"rice", "tomato", "potato", "chilli"}
-GUEST_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{8,64}\$")
+GUEST_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{8,64}$")
 
 LANGUAGE_SCRIPT_INSTRUCTIONS: dict[str, str] = {
     "English": "English (clear, simple farmer-friendly English)",
@@ -224,20 +224,21 @@ def hash_password(password: str, salt: str | None = None) -> str:
     """Hashes a password using PBKDF2-HMAC-SHA256 with a cryptographic salt."""
     salt_val = salt or secrets.token_hex(16)
     derived_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_val.encode("utf-8"), 100_000)
-    return f"{salt_val}\${derived_key.hex()}"
+    return f"{salt_val}${derived_key.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
     """Verifies a plaintext password against a salted PBKDF2 hash in constant time."""
     try:
-        salt_val, _ = stored_hash.split("\$", 1)
+        salt_val, _ = stored_hash.split("$", 1)
         return secrets.compare_digest(hash_password(password, salt_val), stored_hash)
     except ValueError:
         return False
 
 
-def resolve_caller_identity(authorization: str | None, x_guest_id: str | None) -> tuple[dict[str, Any] | None, str | None]:
-    """Resolves caller identity for strict scan history isolation."""
+def resolve_caller_identity(request: Request) -> tuple[dict[str, Any] | None, str | None]:
+    """Resolves caller identity case-insensitively from Request headers."""
+    authorization = request.headers.get("authorization")
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ", 1)[1].strip()
         if token:
@@ -254,6 +255,7 @@ def resolve_caller_identity(authorization: str | None, x_guest_id: str | None) -
             if row:
                 return {"id": row["id"], "name": row["name"], "identifier": row["identifier"]}, None
 
+    x_guest_id = request.headers.get("x-guest-id")
     if x_guest_id:
         cleaned_guest = x_guest_id.strip()
         if GUEST_ID_PATTERN.match(cleaned_guest):
@@ -472,7 +474,7 @@ def serve_frontend():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "service": "PLANTORA", "version": "4.4.0"}
+    return {"status": "ok", "service": "PLANTORA", "version": "4.5.0"}
 
 
 @app.get("/ai-status")
@@ -570,7 +572,8 @@ def login_user(payload: LoginRequest):
 
 
 @app.post("/auth/logout")
-def logout_user(authorization: str | None = Header(default=None)):
+def logout_user(request: Request):
+    authorization = request.headers.get("authorization")
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ", 1)[1].strip()
         with get_db_connection() as conn:
@@ -616,12 +619,11 @@ def translate_existing_result(payload: TranslateResultRequest):
 # --- Leaf Screening & Private History Endpoints ---
 @app.post("/predict")
 async def predict_disease(
+    request: Request,
     crop: str = Form(...),
     language: str = Form("English"),
     request_id: str = Form(""),
     image: UploadFile = File(...),
-    authorization: str | None = Header(default=None),
-    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
 ):
     if image.content_type not in ALLOWED_MIME_TYPES:
         msg = ERROR_MESSAGES["invalid_type"].get(language, ERROR_MESSAGES["invalid_type"]["English"])
@@ -636,7 +638,7 @@ async def predict_disease(
         msg = ERROR_MESSAGES["invalid_leaf"].get(language, ERROR_MESSAGES["invalid_leaf"]["English"])
         return JSONResponse(status_code=400, content={"status": "error", "error": msg})
 
-    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+    current_user, guest_id = resolve_caller_identity(request)
     user_id = current_user["id"] if current_user else None
 
     img_hash = hashlib.sha256(image_bytes).hexdigest()[:16]
@@ -753,11 +755,8 @@ async def predict_disease(
 
 
 @app.get("/history")
-def get_history(
-    authorization: str | None = Header(default=None),
-    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
-):
-    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+def get_history(request: Request):
+    current_user, guest_id = resolve_caller_identity(request)
     with get_db_connection() as conn:
         if current_user:
             rows = conn.execute(
@@ -775,12 +774,8 @@ def get_history(
 
 
 @app.put("/history/{scan_id}")
-def mark_treated(
-    scan_id: int,
-    authorization: str | None = Header(default=None),
-    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
-):
-    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+def mark_treated(scan_id: int, request: Request):
+    current_user, guest_id = resolve_caller_identity(request)
     with get_db_connection() as conn:
         if current_user:
             conn.execute("UPDATE scans SET status = 'Treated' WHERE id = ? AND user_id = ?", (scan_id, current_user["id"]))
@@ -790,12 +785,8 @@ def mark_treated(
 
 
 @app.delete("/history/{scan_id}")
-def delete_scan(
-    scan_id: int,
-    authorization: str | None = Header(default=None),
-    x_guest_id: str | None = Header(default=None, alias="X-Guest-Id"),
-):
-    current_user, guest_id = resolve_caller_identity(authorization, x_guest_id)
+def delete_scan(scan_id: int, request: Request):
+    current_user, guest_id = resolve_caller_identity(request)
     with get_db_connection() as conn:
         if current_user:
             conn.execute("DELETE FROM scans WHERE id = ? AND user_id = ?", (scan_id, current_user["id"]))

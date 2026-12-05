@@ -1067,7 +1067,7 @@
       const t = UI_TEXT[currentLanguage];
       const tbody = document.getElementById("historyBody");
       try {
-        const res = await fetch("/history", { headers: getRequestHeaders() });
+        const res = await fetch("/history", { headers: getRequestHeaders(), cache: "no-store" });
         const data = await res.json();
         const rows = data.history || [];
         if (rows.length === 0) {
